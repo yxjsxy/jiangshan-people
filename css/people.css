@@ -1,0 +1,67 @@
+/* Extends Jiangshan's existing paper/ink/vermilion visual system. */
+#workspace-body.people-mode{grid-template-columns:minmax(0,1fr) minmax(360px,440px)}
+#workspace-body.people-mode #chronicle-pane{display:none!important}
+#people-pane[hidden]{display:none!important}
+#people-pane{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--bg-parchment);color:var(--text-main);overflow:hidden}
+#people-pane button,#people-pane input,#people-pane select,#people-pane textarea{font:inherit;color:inherit}
+#people-pane button,#people-pane select{border:1px solid #bcb1a1;background:#f9f5ed;border-radius:6px;padding:7px 10px;min-height:36px;cursor:pointer}
+#people-pane button:hover{background:#e9e0cf}#people-pane button:disabled{cursor:wait;opacity:.65}
+#people-pane a{color:#8e3425;text-underline-offset:3px}#people-pane :focus-visible,#act-people:focus-visible{outline:2px solid #983a2c;outline-offset:3px}
+#people-pane ::selection{color:#fff;background:#913b2d}#people-pane input,#people-pane textarea{caret-color:#913b2d}
+#people-pane input::placeholder{color:#6b6056}#people-pane{scrollbar-color:#a69680 #f3eee4;scrollbar-width:thin}
+.people-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:20px 20px 12px;border-bottom:1px solid var(--hairline);flex-shrink:0}
+.people-heading h2{font:600 26px/1.3 var(--serif-stack)}.people-heading p{font-size:12px;margin:6px 0;color:#615348}.people-close{align-self:flex-start}
+.people-controls{padding:14px 20px 10px;display:grid;grid-template-columns:118px 1fr;gap:12px}
+.people-controls label{display:grid;gap:5px;font-size:12px;color:#5d554c}.people-controls select,.people-controls input{width:100%;min-width:0}
+#people-pane input,#people-pane textarea{border:1px solid #bcb1a1;border-radius:5px;background:#fcf9f2;padding:8px}
+.people-roles{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 10px}.people-roles button{font-size:12px!important;min-height:32px!important}
+#people-pane .people-roles [aria-pressed=true]{background:#913b2d;color:#fff9ee;border-color:#913b2d}
+.people-note{font-size:11px;line-height:1.6;padding:0 20px;margin:0 0 10px;color:#685c50}
+.people-results{min-height:0;overflow:auto;flex:1;padding:0 20px}.person-entry{display:grid!important;grid-template-columns:78px minmax(0,1fr);gap:14px;width:100%;text-align:left;border:0!important;border-bottom:1px solid #d5cbbb!important;background:transparent!important;border-radius:0!important;padding:14px 0!important;align-items:start}
+.person-entry:hover strong{color:#983a2c;text-decoration:underline}.person-entry img{width:78px;height:90px;object-fit:cover;object-position:50% 20%;background:#e7dfd0}.person-entry strong{display:block;font:600 22px/1.3 var(--serif-stack)}.person-entry small{display:block;margin:3px 0;font-size:11px;color:#66574b;font-variant-numeric:tabular-nums}.person-role{font-size:11px;color:#8b3b2a}.person-entry p{font-size:12px;line-height:1.65;margin:6px 0 0}
+.people-foot{font-size:10px;padding:12px 20px;line-height:1.6;border-top:1px solid var(--hairline);color:#66594c;flex-shrink:0}.people-empty{padding:24px 0;line-height:1.8}.people-empty h3{font:600 20px var(--serif-stack)}
+.detail-heading{padding:12px 20px}.person-article{overflow:auto;min-height:0;padding:0 22px 28px;flex:1;line-height:1.85;font-size:14px}.person-article figure{margin:0 -22px 16px}.person-article figure img{display:block;width:100%;max-height:310px;aspect-ratio:1.3;object-fit:cover;object-position:50% 20%}.person-article figcaption{font-size:10px;color:#62574d;padding:6px 22px;background:#eae2d3;line-height:1.5}.person-title h2{font:600 34px/1.3 var(--serif-stack);margin:0}.person-title p{font-size:12px;margin:8px 0}.person-date-note{font-size:11px;line-height:1.7;color:#64594f}.person-article h3{font:600 20px/1.5 var(--serif-stack);margin:24px 0 10px}.person-article ul{padding-left:20px;margin:0}.person-article li{padding:5px 0}.person-events li{padding:10px 0}.person-events button{display:block;margin-bottom:6px;font-size:12px!important}.source-inline{font-size:11px;white-space:nowrap}.person-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:24px 0}.person-actions a{font-size:12px}.person-sources,.portrait-tools{border-top:1px solid #cbbfac;padding-top:14px;margin-top:22px;font-size:12px;line-height:1.8}.person-sources summary,.portrait-tools summary{cursor:pointer;font-size:14px}.person-sources small{display:block;color:#675a4e}.portrait-tools label{display:grid;gap:6px;margin-bottom:12px}.portrait-tools textarea{width:100%;resize:vertical}.portrait-tools button{margin-right:8px}.person-map-year{color:#783125;font-size:12px}
+@media(min-width:1500px){#workspace-body.people-mode{grid-template-columns:minmax(0,1fr) 500px}.person-entry{grid-template-columns:92px minmax(0,1fr)}.person-entry img{width:92px;height:98px}.person-entry p{font-size:13px}}
+@media(max-width:900px){#workspace-body.people-mode{grid-template-columns:1fr;grid-template-rows:minmax(180px,42%) minmax(0,1fr)}#workspace-body.people-mode #viewport-frame{grid-row:1;min-height:0}#workspace-body.people-mode #people-pane{grid-row:2;position:relative;border-top:1px solid #bcb1a1}.people-heading{padding:10px 16px 8px}.people-heading h2{font-size:21px}.people-controls{padding:9px 16px;grid-template-columns:118px minmax(0,1fr)}.people-roles{padding:0 16px 8px;gap:4px}.people-note{display:none}.people-foot{padding:6px 16px;font-size:9px}.people-results{padding:0 16px}.person-entry{padding:10px 0!important;grid-template-columns:64px 1fr}.person-entry img{width:64px;height:72px}.person-entry strong{font-size:20px}.person-entry p{margin-top:4px}.person-article figure img{max-height:230px;object-position:50% 25%}.person-article{font-size:14px;padding:0 18px 24px}.person-article figure{margin-left:-18px;margin-right:-18px}.detail-heading{padding:8px 16px}.person-title h2{font-size:29px}.people-roles button{padding:5px 8px!important}#act-people{white-space:nowrap}}
+
+#people-pane .person-entry.no-portrait{grid-template-columns:1fr}
+#workspace-body.people-mode #act-toggle-pane{display:none}
+@media(max-width:900px){#workspace-body.people-mode:has(.person-article){grid-template-rows:minmax(150px,26%) minmax(0,1fr)}}
+
+/* The catalog expands within the existing paper-and-ink reading surface. */
+.people-period-controls{display:flex;gap:12px;padding:0 20px 12px}.people-period-controls label{display:grid;gap:5px;min-width:0;flex:1;font-size:12px;color:#5d554c}.people-period-controls select{width:100%;min-width:0}.person-event-date{display:block;font-size:12px;color:#6a5949;margin-bottom:6px}.person-article .portrait-pending{margin-bottom:18px}.person-article .portrait-pending img[hidden]{display:none}.source-excerpt{margin:8px 0 18px}.source-excerpt summary{font-size:12px}.source-excerpt blockquote{margin:12px 0;padding:12px 14px;background:#eae2d3;font-size:13px;line-height:1.9;white-space:pre-line;overflow-wrap:anywhere}.source-excerpt>p{font-size:11px;color:#675a4e}.people-empty button{margin:4px 8px 4px 0}
+@media(max-width:900px){.people-period-controls{padding:0 16px 9px;gap:8px}#workspace-body.people-mode:not(:has(.person-article)){grid-template-rows:minmax(180px,32%) minmax(0,1fr)}}
+
+.person-article figure.historical-portrait img{height:340px;max-height:360px;aspect-ratio:auto;object-fit:contain;background:#eae2d3}.portrait-provenance{margin-top:8px}.portrait-provenance p{overflow-wrap:anywhere}.portrait-provenance summary{cursor:pointer}@media(max-width:900px){.person-article figure.historical-portrait img{height:240px}}
+
+.current-era-people{padding:0 20px 12px;font-size:11px;display:flex;flex-wrap:wrap;gap:6px;max-height:110px;overflow:auto}.current-era-people>span{width:100%;color:#675a4e}.current-era-people button{font-size:11px!important;text-align:left}.person-events .poem-card{margin:14px 0;padding:16px 18px;border-left:1px solid #9b4435;background:#eae2d3;list-style:none}.poem-card h4{font:600 21px/1.5 var(--serif-stack);margin:6px 0}.poem-card blockquote{font:18px/1.85 var(--serif-stack);margin:10px 0}.poem-kind,.poem-card small{font-size:11px;color:#675a4e}.poem-card p{margin:8px 0}.person-reigns{font-size:12px}.person-reigns button{font-size:12px!important}
+
+/* Final acceptance correction: filters and results share one catalog scroll. */
+#people-pane:has(.people-results){overflow-y:auto}#people-pane:has(.people-results)>*{flex-shrink:0}#people-pane .people-results{flex:none;overflow:visible;min-height:180px}
+
+/* A life unfolds as an annotated reading sequence, within the incumbent paper atlas. */
+.person-article .life-title{font-size:25px;line-height:1.55;margin-top:30px;text-wrap:balance}
+.life-intro{font:17px/1.95 var(--serif-stack);margin:14px 0 20px}
+.life-editor-note,.life-date-note{font-size:12px;line-height:1.8;color:#66564a}
+.life-route{font-size:12px;line-height:2.1;padding:14px 0 22px;border-bottom:1px solid #cbbfac;overflow-wrap:anywhere}
+.life-route a{display:inline-block}.life-route span{color:#765d4b}
+.person-article .life-chapters{padding:0;list-style:none;margin:30px 0}
+.person-article .life-chapters>li{padding:0 0 30px;margin:0 0 22px;border-bottom:1px solid #d5cbbb;scroll-margin-block-start:18px}
+.life-time{font-size:12px;color:#705340;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.life-chapter-head h4{font:600 22px/1.6 var(--serif-stack);margin:0 0 12px;text-wrap:balance}
+.life-chapters>li>p{margin:10px 0 16px}.life-map-actions{display:flex;flex-wrap:wrap;gap:8px}
+.life-map-actions button{font-size:12px!important}.life-map-actions:empty{display:none}
+.life-work{border-left:1px solid #995340;padding:10px 0 10px 18px;margin:24px 0 0}
+.life-work h5{font:600 21px/1.6 var(--serif-stack);margin:0 0 10px}
+.life-work blockquote{font:19px/1.9 var(--serif-stack);margin:10px 0 16px;color:#623e2c}
+.life-work>p{margin:12px 0}.life-work>a{font-size:12px}.life-full-work{margin:14px 0;font-size:13px}
+.life-full-work summary{cursor:pointer;min-height:32px;line-height:2}.life-original{white-space:pre-line;font:16px/2 var(--serif-stack);margin:14px 0;overflow-wrap:anywhere}
+.life-aftermath{padding-bottom:8px}.life-aftermath h3{margin-top:28px}.life-aftermath p{margin-top:10px}
+.person-article .life-scene{margin:22px 0}.person-article .life-scene img{aspect-ratio:auto;object-fit:contain;max-height:none}
+.person-article .life-scene figcaption{padding:10px 12px;font-size:12px}.people-focus{padding:0 20px 12px}
+#people-pane .people-focus button[aria-pressed=true]{background:#913b2d;color:#fff9ee;border-color:#913b2d}
+@media(max-width:900px){.person-article .life-title{font-size:23px}.life-intro{font-size:16px}.life-chapter-head h4{font-size:21px}.life-work{padding-left:14px}.life-work blockquote{font-size:18px}.people-focus{padding:0 16px 10px}}
+
+.life-reading-note{font-size:12px;color:#66564a;margin:10px 0 16px}.life-reading-note summary{cursor:pointer;min-height:28px}.life-reading-note p{margin:8px 0}.life-chapters>li>p{font-size:16px;line-height:1.95}
+
+@media(max-width:900px){.people-note.public-edition-note{display:block;font-size:12px}}

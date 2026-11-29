@@ -1,0 +1,118 @@
+"""Portable publication gates; these tests do not submit any model jobs."""
+import http.client
+import json
+from pathlib import Path
+import threading
+import unittest
+
+import serve_people
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PublicationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads((ROOT / 'data/people/people.json').read_text())
+        cls.server = serve_people.ThreadingHTTPServer(('127.0.0.1', 0), serve_people.Handler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def request(self, path, method='GET', body=None, headers=None):
+        conn = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5)
+        conn.request(method, path, body=body, headers=headers or {})
+        response = conn.getresponse()
+        result = response.status, response.read()
+        conn.close()
+        return result
+
+    def test_catalog_depth_and_era_coverage(self):
+        people = self.data['people']
+        self.assertEqual(len(people), 643)
+        self.assertEqual(len({p['id'] for p in people}), len(people))
+        focused = [p for p in people if p.get('life_story')]
+        self.assertEqual(len(focused), 65)
+        self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
+        self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
+        self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
+        self.assertEqual(sum(len(p['life_story']['chapters']) for p in focused), 270)
+        self.assertEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 53)
+        ids = {p['id'] for p in people}
+        self.assertEqual(len(self.data['era_registry']), 532)
+        self.assertTrue(all(row['person_id'] in ids for row in self.data['era_registry']))
+
+    def test_sources_and_images_are_usable(self):
+        for person in self.data['people']:
+            with self.subTest(person=person['id']):
+                self.assertTrue(person['sources'])
+                for source in person['sources']:
+                    self.assertTrue(source['url'].startswith('https://'))
+                    self.assertTrue(source['cached_text'].startswith('https://'))
+                if person['portrait_available']:
+                    self.assertTrue((ROOT / person['portrait']).is_file())
+                if person.get('life_story'):
+                    self.assertTrue(person['portrait_available'])
+                    source_ids = {s['id'] for s in person['sources']}
+                    for chapter in person['life_story']['chapters']:
+                        self.assertLessEqual(set(chapter['source_ids']), source_ids)
+                    scene = person['life_story'].get('scene')
+                    if scene:
+                        self.assertTrue((ROOT / scene['file']).is_file())
+
+    def test_restricted_geometry_is_absent_and_references_are_valid(self):
+        for filename in ('atlas_boot.js', 'atlas_snapshots.js'):
+            text = (ROOT / 'js' / filename).read_text()
+            data = json.JSONDecoder().raw_decode(text.split('const D = ', 1)[1])[0]
+            for snapshot in data['d'].values():
+                if isinstance(snapshot, dict):
+                    self.assertEqual(snapshot.get('prefectures'), [])
+                    self.assertNotIn('prefRef', snapshot)
+                    indices = snapshot.get('polities', []) + snapshot.get('regions', [])
+                else:
+                    indices = snapshot
+                self.assertTrue(all(0 <= i < len(data['f']) for i in indices))
+            for feature in data['f']:
+                shape = feature.get('shape', {})
+                indices = list(shape.get('_p', []))
+                for polygon in shape.get('_m', []):
+                    indices.extend(polygon)
+                self.assertTrue(all(0 <= i < len(data['r']) for i in indices))
+        self.assertFalse((ROOT / 'data/atlas').exists())
+
+    def test_no_local_configuration_or_upstream_telemetry(self):
+        self.assertNotIn('atlas_track.js', (ROOT / 'index.html').read_text())
+        self.assertFalse((ROOT / 'js/atlas_track.js').exists())
+        self.assertNotIn('feedback.deanchen.me', (ROOT / 'js/atlas_feedback.js').read_text())
+        for path in ROOT.rglob('*'):
+            if '.git' in path.parts or '.local' in path.parts:
+                continue
+            if path.is_file() and path.suffix in ('.html', '.js', '.py', '.json', '.md'):
+                # Construct the scan term without making the test itself match it.
+                self.assertNotIn('/' + 'Users' + '/' + 'karlyang', path.read_text(), str(path))
+
+    def test_workbench_and_reader_modes(self):
+        self.assertIn('window.JIANGSHAN_PUBLIC=true;', (ROOT / 'index.html').read_text())
+        code, body = self.request('/')
+        self.assertEqual(code, 200)
+        self.assertIn(b'window.JIANGSHAN_PUBLIC=false;', body)
+        code, body = self.request('/health')
+        self.assertEqual(json.loads(body)['people'], 643)
+        self.assertEqual(self.request('/data/people/people.json')[0], 200)
+
+    def test_private_paths_and_untrusted_model_requests_are_blocked(self):
+        for path in ('/.git/config', '/.local/interactive-jobs/test.json', '/serve_people.py', '/scripts/local/generate_portraits.py'):
+            self.assertEqual(self.request(path)[0], 404)
+        self.assertEqual(self.request('/api/portraits', 'POST', '{}')[0], 403)
+        trusted_host = {'Host': f'127.0.0.1:{serve_people.PORT}', 'Content-Type': 'application/json'}
+        code, _ = self.request('/api/portraits', 'POST', '{"person":"missing","prompt":"test"}', trusted_host)
+        self.assertEqual(code, 400)
+        self.assertEqual(len(serve_people.jobs), 0)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

@@ -1,0 +1,35 @@
+{
+  "project": "jiangshan-people",
+  "exported_on": "2026-11-29",
+  "source_commit": "de2bc08a4200e558282bbff19e63e3fdf8e4c21e",
+  "upstream": {
+    "repository": "https://github.com/DeanChensj/jiangshan-map",
+    "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
+    "retrieved_on": "2026-11-29",
+    "license": "GPL-3.0",
+    "local_branch": "codex/jiangshan-people"
+  },
+  "catalog": {
+    "people": 643,
+    "focused_lives": 65,
+    "chapters": 270,
+    "works": 53
+  },
+  "removed_geometry": {
+    "js/atlas_boot.js": {
+      "removed_prefecture_features": 3,
+      "features_before": 65,
+      "features_after": 62,
+      "rings_before": 123,
+      "rings_after": 120
+    },
+    "js/atlas_snapshots.js": {
+      "removed_prefecture_features": 1809,
+      "features_before": 3656,
+      "features_after": 1847,
+      "rings_before": 4083,
+      "rings_after": 2194
+    }
+  },
+  "local_history_included": false
+}

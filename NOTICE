@@ -1,0 +1,9 @@
+江山人物志 / Jiangshan People
+Based on 江山时序 Jiangshan Atlas by DeanChensj.
+Upstream: https://github.com/DeanChensj/jiangshan-map
+Upstream copyright © 2026 DeanChensj. Code: GPL-3.0; see LICENSE.
+Modified 2026-11-29: sourced people catalog, literary life chapters, portraits,
+local ComfyUI workbench, portable publication, and restricted-layer removal.
+Original upstream notices are retained. Data/image/model exceptions are described
+in THIRD_PARTY_NOTICES.md; no blanket GPL claim is made over third-party material.
+Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory Technology Co., Ltd. All Rights Reserved.

@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.local/
+evidence/
+assets/people/generated/
+.env
+.env.*
+*.pem
+*.key
