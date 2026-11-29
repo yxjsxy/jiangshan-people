@@ -104,6 +104,11 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(json.loads(body)['people'], 643)
         self.assertEqual(self.request('/data/people/people.json')[0], 200)
 
+    def test_full_map_bundle_loads_before_the_application(self):
+        html = (ROOT / 'index.html').read_text()
+        self.assertLess(html.index('src="js/atlas_snapshots.js'), html.index('id="atlas-app-script"'))
+        self.assertIn('ATLAS_FULL_SNAPSHOTS_LOADED = true', (ROOT / 'js/atlas_snapshots.js').read_text())
+
     def test_private_paths_and_untrusted_model_requests_are_blocked(self):
         for path in ('/.git/config', '/.local/interactive-jobs/test.json', '/serve_people.py', '/scripts/local/generate_portraits.py'):
             self.assertEqual(self.request(path)[0], 404)

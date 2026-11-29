@@ -1,7 +1,7 @@
 {
   "project": "jiangshan-people",
   "exported_on": "2026-11-29",
-  "source_commit": "de2bc08a4200e558282bbff19e63e3fdf8e4c21e",
+  "source_commit": "e5176426d52809d44fb47b88570cd4b1970f1fd7",
   "upstream": {
     "repository": "https://github.com/DeanChensj/jiangshan-map",
     "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
@@ -31,5 +31,6 @@
       "rings_after": 2194
     }
   },
-  "local_history_included": false
+  "local_history_included": false,
+  "map_loading": "filtered full snapshot bundle preloaded before app; no unpublished dynasty chunks requested"
 }
