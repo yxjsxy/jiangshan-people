@@ -33,15 +33,20 @@ class PublicationTest(unittest.TestCase):
 
     def test_catalog_depth_and_era_coverage(self):
         people = self.data['people']
-        self.assertEqual(len(people), 643)
+        self.assertEqual(len(people), 676)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertEqual(len(focused), 65)
+        self.assertEqual(len(focused), 74)
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertEqual(sum(len(p['life_story']['chapters']) for p in focused), 270)
+        self.assertEqual(sum(len(p['life_story']['chapters']) for p in focused), 306)
         self.assertEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 53)
+        profiles = [p['atlas'] for p in people if p.get('atlas')]
+        self.assertEqual(len(profiles), 193)
+        self.assertEqual(sum(len(p['entries']) for p in profiles), 999)
+        self.assertEqual(sum(p.get('date_status') == 'reference' for p in people), 219)
+        self.assertEqual(sum(bool(p.get('personal_name')) for p in people), 232)
         ids = {p['id'] for p in people}
         self.assertEqual(len(self.data['era_registry']), 532)
         self.assertTrue(all(row['person_id'] in ids for row in self.data['era_registry']))
@@ -101,7 +106,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b'window.JIANGSHAN_PUBLIC=false;', body)
         code, body = self.request('/health')
-        self.assertEqual(json.loads(body)['people'], 643)
+        self.assertEqual(json.loads(body)['people'], 676)
         self.assertEqual(self.request('/data/people/people.json')[0], 200)
 
     def test_full_map_bundle_loads_before_the_application(self):

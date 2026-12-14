@@ -7,57 +7,259 @@ const PUBLIC_MODE=window.JIANGSHAN_PUBLIC===true;
 const year=y=>y==null?'年代不详':y<0?`前${-y}`:String(y);
 const portraitAlt=p=>p.name+(p.historical_portrait?'的历史图像':'的艺术想象画像');
 function portraitCaption(p){const h=p.historical_portrait;if(!h)return p.portrait_available?'本地 Qwen-Image 绘画 · 艺术想象，非真实相貌':(PUBLIC_MODE?'暂未配图':'暂未配图 · 可在页尾用本机模型生成');return `${esc(h.display_type||(h.kind==='historical_photo'?'历史照片':'历史画像'))} · ${esc(h.date_label)} · ${esc(h.artist)}<br><a href="${esc(h.source_url)}" target="_blank" rel="noopener">图像出处与原始说明 ↗</a> · <a href="${esc(p.portrait)}" target="_blank" rel="noopener">查看完整图</a><details class="portrait-provenance"><summary>作者、年代与使用说明</summary><p>${esc(h.description)}<br>来源：${esc(h.credit)}<br>标注许可：${esc(h.license)}。${h.kind==='historical_photo'?'照片资料也须结合原始说明阅读。':'传世绘画可能晚于人物本人，不能据此认定真实相貌；绘制年代不等于人物生活年代。'}</p></details>`}
-const span=p=>p.profile_level==='sourced_reference_card'?(p.reign_spans?.length?`纪年关联 ${year(p.filter_start)}—${year(p.filter_end)}（非生卒）`:'生卒待核对'):`${p.approximate_dates&&p.birth!=null?'约 ':''}${p.birth==null?'生年不详':year(p.birth)}—${p.death==null?'卒年不详':year(p.death)}`;
-let eraRegistry=[],people=[],periods=[],app,pane,role='全部',scope='alive',period='',faction='全部',query='',selected=null,opener=null,job=null,focusOnly=false;
-const roles=['全部','诗人','词人','曲家','英雄人物','军事家','政治家','帝王','文人','画家','戏曲家','史家','其他'];
-const groups=['全部','曹魏','蜀汉','孙吴','群雄与汉末文教'];
-function group(p){const g=[];if(/蜀汉/.test(p.faction))g.push('蜀汉');if(/孙吴|孙氏|东吴/.test(p.faction))g.push('孙吴');if(/曹|司马|西晋前史/.test(p.faction))g.push('曹魏');return g.length?g:['群雄与汉末文教']}
-function alignPeriod(){const e=periods.find(p=>p.id===period);if(!e)return;const min=Math.min(...app.dynasties.map(d=>d.fromYear));if(e.to<min)return;if(app.year<e.from||app.year>e.to){app.stopAutoplay();app.jumpToYear(Math.max(e.from,min))}}
-function matches(p){
- const d=app.dynasties[app.dynastyIdx],start=p.filter_start,end=p.filter_end??p.death;
- const known=p.year_filter_reliable!==false&&start!=null&&end!=null;
- const time=scope==='all'||(scope==='period'?(p.periods||[]).includes(period):scope==='era'?known&&start<=d.toYear&&end>=d.fromYear:known&&start<=app.year&&end>=app.year);
- return time&&(!focusOnly||p.life_story)&&(role==='全部'||p.roles.includes(role))&&(faction==='全部'||group(p).includes(faction))&&(!query||[p.name,...p.aliases,p.bio,p.faction,...p.roles].join(' ').includes(query));
+
+let app, pane, timeline, people, selected = null, job = null;
+let query = '', searching = false, savedScroll = 0, fromArticle = false, opener;
+const icons = {
+  search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
+  back:'<path d="m10 5-7 7 7 7M3 12h18"/>',
+  close:'<path d="M5 5l14 14M5 19 19 5"/>',
+  next:'<path d="m9 5 7 7-7 7"/>'
+};
+function icon(key) {
+  return `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[key]}</svg>`;
 }
-function routeUrl(p){const u=new URL(location.href);u.searchParams.set('bio',p.id);u.searchParams.set('year',app.year);if(scope==='period'&&period)u.searchParams.set('period',period);return u.pathname+u.search;}
-function sourceLink(p,ids=p.source_ids){return p.sources.filter(s=>ids.includes(s.id)).map(s=>`<a class="source-inline" href="${esc(s.url)}" target="_blank" rel="noopener">[${s.id==='primary'?'原文':s.id==='chronicle'?'通鉴互读':s.id==='reference'?'资料导读':s.id==='era_register'?'纪年表':'补证'}]</a>`).join(' ');}
-function ordered(items){return items.sort((a,b)=>{if(scope==='all'){const x=periods.findIndex(p=>p.id===a.periods?.[0])-periods.findIndex(p=>p.id===b.periods?.[0]);if(x)return x}return (a.birth??a.filter_start??9999)-(b.birth??b.filter_start??9999)||a.name.localeCompare(b.name,'zh-CN')})}
-function currentEraLinks(){const seen=new Set();return eraRegistry.filter(e=>e.from<=app.year&&e.to>=app.year).filter(e=>{const k=e.person_id+'|'+e.era;if(seen.has(k))return false;seen.add(k);return true}).map(e=>`<button data-era-person="${e.person_id}">${esc(e.track==='参考纪年'?'参考纪年':e.track)} · ${esc(e.monarch_label)} · ${esc(e.era)}${app._toChineseEraNum(app.year-e.from+e.base)}年</button>`).join('')}
+const closeButton = `<button class="people-close icon-only" title="收起人物志，查看历史事件" aria-label="收起人物志">${icon('close')}</button>`;
+function timespan(p) {
+  if (p.profile_level === 'sourced_reference_card' && p.birth == null && p.reign_spans?.length)
+    return '纪年 ' + year(p.filter_start) + '—' + year(p.filter_end === 0 ? -1 : p.filter_end);
+  if (p.birth == null && p.death == null) {
+    return p.filter_start != null && p.filter_end != null ?
+      `活动 ${year(p.filter_start)}—${year(p.filter_end === 0 ? -1 : p.filter_end)}` : '生卒待考';
+  }
+  return (p.approximate_dates && p.birth != null ? '约' : '') +
+    (p.birth == null ? '?' : year(p.birth)) + '—' + (p.death == null ? '?' : year(p.death));
+}
+function identity(p) {
+  return p.name + (p.personal_name && p.personal_name !== p.name ? ' · ' + p.personal_name : '');
+}
+function routeUrl(p) {
+  const u = new URL(location.href);
+  u.searchParams.delete('period');
+  u.searchParams.set('bio', p.id);
+  u.searchParams.set('year', app.year);
+  return u.pathname + u.search;
+}
+function sourceLink(p, ids=p.source_ids) {
+  const labels = {primary:'原文', chronicle:'通鉴互读', reference:'资料导读', era_register:'纪年表', atlas:'江山时序'};
+  return p.sources.filter(s => ids.includes(s.id)).map(s =>
+    `<a class="source-inline" href="${esc(s.url)}" target="_blank" rel="noopener">[${labels[s.id] || '补证'}]</a>`).join(' ');
+}
+function momentLabel(moment) {
+  return moment.kind==='context' ? '关联' : '本年';
+}
+function row({p, moment, reigns}) {
+  const era = reigns.map(r => r.era + app._toChineseEraNum(app.year-r.from+r.base) + '年').join('、');
+  const thumb = p.portrait_available ? `<img src="${esc(p.portrait)}" alt="${esc(portraitAlt(p))}" loading="lazy">` : '';
+  const intro = moment?.text || (era && p.profile_level==='sourced_reference_card' ? '' : p.bio);
+  const regnal = p.reign_spans?.length && !era && !moment && p.profile_level==='sourced_reference_card';
+  const caption = regnal ? '纪年 ' + p.reign_spans.map(r=>r.era).join('、') : intro;
+  return `<button class="person-entry" data-person="${esc(p.id)}">${thumb}
+    <span class="entry-text"><span class="entry-top"><strong>${esc(identity(p))}</strong><small>${esc(era || timespan(p))}</small></span>
+    ${caption ? `<span class="entry-intro${moment?' in-year':''}">${moment?'<b>'+momentLabel(moment)+'</b> ':''}${esc(caption)}</span>` : ''}</span>${icon('next')}</button>`;
+}
+function results() {
+  const rows = timeline.at(app.year, query);
+  const summary = query.trim() ? '跨时期 · ' + rows.length + ' 人' : year(app.year) + ' 年 · ' + rows.length + ' 人';
+  pane.querySelector('.people-count').textContent = summary;
+  const container = pane.querySelector('.people-results');
+  const empty = query.trim() ? '未找到这个名字，可以试试本名或别号。' :
+    '这一年暂无可确定的人物。可沿时间轴换一年，或点放大镜跨时期查找。';
+  container.innerHTML = (rows.map(row).join('') || `<p class="people-empty">${empty}</p>`) +
+    `<footer class="people-foot">按生卒、纪年或可考活动列出。${PUBLIC_MODE?'<a href="PUBLIC_ABOUT.html" target="_blank" rel="noopener">版本与来源</a>':''}</footer>`;
+  container.scrollTop = 0;
+}
+function list(restore=false) {
+  selected = null;
+  app._scheduleUrlSync();
+  pane.innerHTML = `<header class="people-heading">
+    <h2>同时期人物</h2><span class="people-count" role="status"></span>
+    <button class="icon-only" id="people-find" title="跨时期查找人物" aria-label="跨时期查找人物" aria-expanded="${searching}">${icon('search')}</button>
+    ${closeButton}</header>
+    ${searching?`<div class="people-lookup"><input type="search" id="people-search" value="${esc(query)}" placeholder="跨时期查姓名、别号、年号或作品" aria-label="跨时期查姓名、别号、年号或作品" autocomplete="off"><button id="end-lookup">取消</button></div>`:''}
+    <div class="people-results"></div>`;
+  const find = pane.querySelector('#people-find');
+  function exitLookup() {
+    query = ''; searching = false; list(); pane.querySelector('#people-find').focus();
+  }
+  find.onclick = () => {
+    if (searching) return exitLookup();
+    app.stopAutoplay(); searching = true; list(); pane.querySelector('#people-search').focus();
+  };
+  if (searching) {
+    const field = pane.querySelector('#people-search');
+    field.oninput = () => { query = field.value; results(); };
+    field.onkeydown = e => {
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key === 'Escape') exitLookup();
+      if (e.key === 'Enter') pane.querySelector('[data-person]')?.click();
+    };
+    pane.querySelector('#end-lookup').onclick = exitLookup;
+  }
+  pane.querySelector('.people-close').onclick = () => toggle(false);
+  const container = pane.querySelector('.people-results');
+  container.onclick = e => {
+    const button = e.target.closest('[data-person]');
+    if (!button) return;
+    savedScroll = container.scrollTop;
+    opener = button.dataset.person;
+    const target = timeline.byId.get(opener);
+    if (query.trim() && !timeline.at(app.year).some(row => row.p.id===target.id)) {
+      const y = preferredYear(target);
+      if (y != null && y >= app.minYear && y <= app.maxYear) {
+        app.jumpToYear(y);
+        opener = target.id;
+      }
+    }
+    detail(target, true);
+  };
+  results();
+  if (restore) {
+    container.scrollTop = savedScroll;
+    const button = container.querySelector(`[data-person="${opener}"]`);
+    (button || find).focus({preventScroll:true});
+  }
+}
+function references(refs) {
+  return refs.map(r => {
+    const label = esc([r.work, r.locator].filter(Boolean).join(' · '));
+    return `<p>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${label}</a>` : label}${r.note?`<small>${esc(r.note)}</small>`:''}</p>`;
+  }).join('');
+}
+function related(p, e) {
+  // Only link another entry when its full name occurs in the text. Never infer a meeting.
+  return people.filter(other => other.id !== p.id && other.name.length > 1 &&
+    e.text.includes(other.name) && (!other.birth || other.birth <= e.year) && (!other.death || other.death >= e.year))
+    .map(other => `<button class="crosslink" data-related="${esc(other.id)}">${esc(other.name)}</button>`).join('');
+}
+function yearButton(e) {
+  if (e.year == null) return '<span class="person-event-date">年代未详</span>';
+  const label = esc(e.year_label || year(e.year)) + '年';
+  if (e.year < app.minYear || e.year > app.maxYear)
+    return `<span class="person-event-date">${label} · 超出地图年代</span>`;
+  return `<button class="year-link" data-year="${e.year}" ${e.coord?`data-lng="${e.coord[0]}" data-lat="${e.coord[1]}"`:''}
+    title="在地图上查看该年${e.coord?'和事件地点（示意）':''}">${label}${e.place?' · '+esc(e.place):''}</button>`;
+}
+function atlasTimeline(p) {
+  if (!p.atlas) return '';
+  const items = p.atlas.entries.map(e => {
+    const links = related(p,e);
+    return `<li data-atlas-year="${e.year}"><div>${yearButton(e)}<small>${e.kind==='J'?'行迹':'关联史事'}</small></div>
+      <p>${esc(e.text)}</p>${links?`<div class="crosslinks">另见 ${links}</div>`:''}
+      ${e.references?.length?`<details class="entry-sources"><summary>查阅出处</summary>${references(e.references)}</details>`:`<a class="source-inline" href="${esc(e.record)}" target="_blank" rel="noopener">查看上游记录</a>`}</li>`;
+  }).join('');
+  return `<section class="atlas-reading" id="reading-atlas"><h3>行迹与史事</h3>
+    <p class="person-date-note">据江山时序整理。关联史事标注事件地点，人物未必亲临。年与地名可在地图上查看。</p>
+    <ol>${items}</ol></section>`;
+}
+
 function timelineMarkup(p){const items=[...p.events.map(e=>({sort:e.year??9999,html:`<li>${eventControl(e)}<span>${esc(e.text)} ${sourceLink(p,e.source_ids)}</span></li>`})),...(p.poems||[]).map(c=>({sort:c.year??c.anchor_year??9999,html:`<li class="poem-card"><span class="poem-kind">诗作名片 · ${c.year==null?'作年未定':year(c.year)+'年（通行系年）'}</span><h4>${esc(c.title)}</h4><blockquote>${esc(c.quote)}</blockquote><p>${esc(c.context)}</p><small>${esc(c.date_note)}</small><p><a href="${esc(c.source.url)}" target="_blank" rel="noopener">读作品原文 ↗</a>${c.year!=null?` · <button data-year="${c.year}">定位此年</button>`:''}</p></li>`}))];return items.sort((a,b)=>a.sort-b.sort).map(x=>x.html).join('')}
-function reignMarkup(p){return p.reign_spans?.length?`<section class="person-reigns"><h3>原作纪年与君主</h3><p>以下为程序年号表的关联范围；不等于精确在位月份或完整寿命。</p><ul>${p.reign_spans.map(e=>`<li><button data-year="${e.from}">${year(e.from)}—${year(e.to)}年</button> ${esc(e.track)} · ${esc(e.era)}（起算${e.base}年）</li>`).join('')}</ul></section>`:''}
-function list(){
- selected=null;app._scheduleUrlSync();const current=ordered(people.filter(matches)),era=periods.find(p=>p.id===period),tri=scope==='period'&&period==='sanguo';
- const caption=scope==='period'?era?.name:scope==='alive'?'在世／可考活动期':scope==='era'?'本历史时期':'全部收录';
- pane.innerHTML=`<header class="people-heading"><div><h2>同代人物志</h2><p>${year(app.year)}年地图 · ${esc(caption)} · ${current.length}人</p></div><button class="people-close" aria-label="收起人物志">收起</button></header><div class="people-controls"><label>查看范围<select id="people-scope"><option value="alive">随地图年份</option><option value="era">本历史时期</option><option value="period">按时期浏览</option><option value="all">全部人物</option></select></label><label>检索人物<input type="search" id="people-query" placeholder="姓名、别名、生平或势力" value="${esc(query)}"></label></div><div class="people-period-controls"><label>历史时期<select id="people-period"><option value="">跟随地图</option>${periods.map(p=>`<option value="${p.id}">${p.name} · ${p.count}人</option>`).join('')}</select></label>${tri?`<label>主要关联势力<select id="people-faction">${groups.map(g=>`<option>${g}</option>`).join('')}</select></label>`:''}</div><div class="current-era-people"><span>本年纪年人物</span>${currentEraLinks()||'本年采用公元或共和国纪年，不设帝王'}</div><nav class="people-roles" aria-label="人物身份分栏">${roles.map(r=>`<button data-role="${r}" aria-pressed="${role===r}">${r}</button>`).join('')}</nav><div class="people-focus"><button id="people-focus" aria-pressed="${focusOnly}">只看人生篇章 · ${people.filter(p=>p.life_story).length}位</button></div><p class="people-note">已收录${people.length}位，其中${people.filter(p=>p.profile_level==='curated_biography').length}篇编辑简传，其余为资料导读卡。跨期可重复归类；生卒待核者不冒充史料不详。${tri?'势力为主要关联，不等于终生归属。':''}</p><div class="people-results">${current.length?current.map(p=>`<button class="person-entry ${p.portrait_available?'':'no-portrait'}" data-person="${p.id}">${p.portrait_available?`<img src="${p.portrait}" alt="${esc(portraitAlt(p))}" loading="lazy" onerror="this.hidden=true;this.parentElement.classList.add('no-portrait')">`:''}<span><strong>${p.name}</strong><small>${span(p)}</small><span class="person-role">${p.roles.join(' · ')}${p.faction?' / '+esc(p.faction):''}</span><p>${esc(p.bio.split('。')[0])}。</p></span></button>`).join(''):`<div class="people-empty"><h3>当前条件下暂无收录人物</h3><p>可清空关键词、切换身份，或跨时期继续查找。年代不详者可在时期名录中阅读。</p><button id="people-search-all">跨时期查找</button><button id="people-clear">重置筛选</button></div>`}</div><footer class="people-foot">史实来自原典或机构资料 · 精神概括为编辑解读<br>历史图像优先；模型绘画另行标注，不作为相貌考据。</footer>`;
- pane.querySelector('#people-focus').onclick=()=>{focusOnly=!focusOnly;if(focusOnly&&scope==='alive')scope='all';list()};pane.querySelector('#people-scope').value=scope;pane.querySelector('#people-period').value=scope==='period'?period:'';
- pane.querySelector('.people-close').onclick=()=>toggle(false);
- pane.querySelector('#people-scope').onchange=e=>{scope=e.target.value;if(scope==='period'&&!period)period='sanguo';if(scope!=='period')faction='全部';else alignPeriod();list();pane.querySelector('#people-scope').focus()};
- pane.querySelector('#people-period').onchange=e=>{period=e.target.value;scope=period?'period':'alive';faction='全部';if(period)alignPeriod();list();pane.querySelector('#people-period').focus()};
- const f=pane.querySelector('#people-faction');if(f){f.value=faction;f.onchange=e=>{faction=e.target.value;list();pane.querySelector('#people-faction').focus()}}
- const input=pane.querySelector('#people-query');let composing=false;input.oncompositionstart=()=>{composing=true};const filterInput=e=>{query=e.target.value;if(composing)return;const start=e.target.selectionStart;list();const next=pane.querySelector('#people-query');next.focus();try{next.setSelectionRange(start,start)}catch{}};input.oninput=filterInput;input.oncompositionend=e=>{composing=false;filterInput(e)};
- pane.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;list();pane.querySelector(`[data-role="${role}"]`)?.focus()});
- pane.querySelectorAll('[data-era-person]').forEach(b=>b.onclick=()=>detail(people.find(p=>p.id===b.dataset.eraPerson),true));
- pane.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>{opener=b.dataset.person;detail(people.find(p=>p.id===opener),true)});
- pane.querySelector('#people-search-all')?.addEventListener('click',()=>{scope='all';faction='全部';list()});pane.querySelector('#people-clear')?.addEventListener('click',()=>{scope='all';role='全部';faction='全部';query='';list()});
-}
+function reignMarkup(p){return p.reign_spans?.length?`<section class="person-reigns"><h3>年号与纪年范围</h3><p>按地图纪年表展示，生卒年另列。</p><ul>${p.reign_spans.map(e=>`<li><button data-year="${e.from}">${year(e.from)}—${year(e.to === 0 ? -1 : e.to)}年</button> ${esc(e.track)} · ${esc(e.era)}（起算${e.base}年）</li>`).join('')}</ul></section>`:''}
 function eventControl(e){
  if(e.year==null)return '<span class="person-event-date">年代未详 · 不作地图定位</span>';
  const min=Math.min(...app.dynasties.map(d=>d.fromYear)),max=Math.max(...app.dynasties.map(d=>d.toYear));
- if(e.year<min||e.year>max)return `<span class="person-event-date">${e.year_label||year(e.year)}年 · 超出原作地图年代</span>`;
- return `<button data-year="${e.year}">${e.year_label||year(e.year)}年 · 地图</button>`;
+ if(e.year<min||e.year>max)return `<span class="person-event-date">${esc(e.year_label||year(e.year))}年 · 超出原作地图年代</span>`;
+ return `<button data-year="${e.year}">${esc(e.year_label||year(e.year))}年 · 地图</button>`;
 }
-function portraitTools(p){if(PUBLIC_MODE)return '<p class="person-date-note">公网版可阅读与保存人物资料；画像创作请在 Mac 本机工作台操作。</p>';return `<details class="portrait-tools"><summary>用本机模型${p.historical_portrait?'创作替代绘画':p.portrait_available?'重新绘画':'绘制画像'}</summary><p>修改画面描述后生成艺术版本。历史图像仍保留为默认；实际排队与处理状态可见，可取消，生成不改变文字史实。</p><label>画面描述<textarea id="portrait-prompt" rows="4" maxlength="6000">${esc(p.portrait_description||p.portrait_brief)}</textarea></label><button id="portrait-generate">生成新画像</button><button id="portrait-cancel" hidden>取消本次任务</button><p id="portrait-status" role="status"></p><a id="portrait-download" hidden download>下载新画像</a></details>`;}
-function detail(p,focus=false){
- selected=p;app._scheduleUrlSync();pane.innerHTML=`<header class="people-heading detail-heading"><button id="people-back">← 人物分栏</button><button class="people-close" aria-label="收起人物志">收起</button></header><article class="person-article"><figure class="${p.portrait_available?'':'portrait-pending'} ${p.historical_portrait?'historical-portrait':''}"><img id="person-portrait" ${p.portrait_available?`src="${p.portrait}"`:'hidden'} alt="${esc(portraitAlt(p))}" onerror="this.hidden=true"><figcaption>${portraitCaption(p)}</figcaption></figure><div class="person-title"><h2 tabindex="-1">${p.name}</h2><p>${span(p)} · ${p.roles.join(' / ')}</p><p>${esc(p.faction||'')}</p></div><p class="person-date-note">${p.profile_level==='sourced_reference_card'?'资料导读卡 · 百科节选与原作纪年，尚非精校本传。 ' : ''}${esc(p.date_note)}</p><p class="person-bio">${esc(p.bio)} ${sourceLink(p)}</p>${reignMarkup(p)}${p.life_story?window.JiangshanLifeStory(p,sourceLink):`<h3>一生与时代 · 作品与经历</h3><ul class="person-events">${timelineMarkup(p)}</ul>`}${p.profile_level==='sourced_reference_card'?'<p class="person-date-note">本卡为来源导读与纪年入口；独立的事件年谱、功绩分析与精神解读尚待据原典整理。</p>':p.life_story?'':`<h3>三点读懂</h3><ul class="person-points"><li><b>历史事件</b>　${esc(p.events[0].text)}。${sourceLink(p,p.events[0].source_ids)}</li><li><b>历史贡献与影响</b>　${esc(p.achievement)}。${sourceLink(p)}</li><li><b>精神体现 · 编辑解读</b>　${esc(p.spirit)}。</li></ul>`}<div class="person-actions">${p.route_available?'<button id="person-route">在地图看原作行迹</button>':''}<a href="${routeUrl(p)}" id="person-share">人物固定链接</a><button id="person-export">保存人物资料</button></div><details class="person-sources" open><summary>史料与考据说明</summary>${p.sources.map(s=>`<section><p><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)} ↗</a><small>${esc(s.type)}；${esc(s.note)}</small><small>核对日期 ${esc(s.checked_on)} · <a href="${s.cached_text}" target="_blank" rel="noopener">${(PUBLIC_MODE||/^https?:/.test(s.cached_text))?'来源全文':'本机原文快照'}</a></small></p>${s.excerpt?`<details class="source-excerpt"><summary>展开原文节选 · ${esc(s.locator||'本人相关段落')}</summary><blockquote>${esc(s.excerpt)}</blockquote><p>节选仅供定位，完整语境请读原文；同卷含他人内容，不能据此推定全传已完成学术校勘。</p></details>`:''}</section>`).join('')}<p>精神体现为编辑阅读概括，不是史料原句。身份、事件与生卒仍可进一步考订。艺术画像不作衣冠复原认证。</p></details>${portraitTools(p)}</article>`;
- pane.querySelectorAll('[data-life-location]').forEach(b=>b.onclick=()=>{app._panToward(Number(b.dataset.lng),Number(b.dataset.lat));let msg=pane.querySelector('.person-map-year');if(!msg){msg=document.createElement('p');msg.className='person-map-year';pane.querySelector('.person-actions').after(msg)}msg.textContent=b.textContent+'：采用今城市中心示意，不代表人物确切活动古址。'});
- pane.querySelector('#people-back').onclick=()=>{const id=p.id;list();pane.querySelector(`[data-person="${id}"]`)?.focus()};pane.querySelector('.people-close').onclick=()=>toggle(false);
- pane.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{app.stopAutoplay();app.jumpToYear(Number(b.dataset.year));pane.querySelector('#person-share').href=routeUrl(p);let y=pane.querySelector('.person-map-year');if(!y){y=document.createElement('p');y.className='person-map-year';pane.querySelector('.person-actions').after(y)}y.textContent=`地图已定位到${year(app.year)}年，人物生平仍保留。`});
- pane.querySelector('#person-route')?.addEventListener('click',()=>{app.stopAutoplay();if(window.matchMedia('(max-width:900px)').matches)toggle(false);app._openPerson(p.id)});
- pane.querySelector('#person-export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.download=`${p.name}-人物资料.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
- pane.querySelector('#portrait-generate')?.addEventListener('click',()=>generate(p));pane.querySelector('#portrait-cancel')?.addEventListener('click',cancel);
- if(focus){pane.querySelector('.person-article').scrollTop=0;pane.querySelector('h2').focus()}
- if(!PUBLIC_MODE&&job?.person===p.id)poll(job.id);
+function portraitTools(p){if(PUBLIC_MODE)return '';return `<details class="portrait-tools"><summary>用本机模型${p.historical_portrait?'创作替代绘画':p.portrait_available?'重新绘画':'绘制画像'}</summary><p>修改画面描述后生成艺术版本。历史图像仍保留为默认；实际排队与处理状态可见，可取消，生成不改变文字史实。</p><label>画面描述<textarea id="portrait-prompt" rows="4" maxlength="6000">${esc(p.portrait_description||p.portrait_brief)}</textarea></label><button id="portrait-generate">生成新画像</button><button id="portrait-cancel" hidden>取消本次任务</button><p id="portrait-status" role="status"></p><a id="portrait-download" hidden download>下载新画像</a></details>`;}
+
+function preferredYear(p) {
+  if (!p) return null;
+  return p.life_story?.works[0]?.year ?? p.reign_spans?.[0]?.from ??
+    p.events.find(e => e.year != null)?.year ?? p.atlas?.entries.find(e => e.year !== p.birth)?.year ?? p.filter_start;
 }
+function detail(p, focus=false) {
+  app.stopAutoplay();
+  selected = p;
+  app._scheduleUrlSync();
+  const story = p.life_story ? window.JiangshanLifeStory(p,sourceLink) : '';
+  const curated = p.profile_level === 'curated_biography';
+  const biography = p.profile_level === 'sourced_reference_card' ? '来源导读' :
+    curated ? '编辑简传' : '江山时序导读';
+  const member = timeline.at(app.year).find(item => item.p.id === p.id);
+  const highlight = member?.moment;
+  const heading = `<header class="people-heading detail-heading">
+    <button id="people-back">${icon('back')}同时期人物</button>
+    <span class="people-count">${year(app.year)} 年</span>${closeButton}</header>`;
+  const intro = `<div class="person-summary"><div class="person-title"><h2 tabindex="-1">${esc(p.name)}</h2>
+    <p>${esc(timespan(p))}</p><p>${esc([p.faction,...p.roles.filter(r=>r!=='其他')].filter(r=>r && r!=='参考纪年').join(' · '))}</p>
+    ${p.personal_name && p.name!==p.personal_name?`<p>本名 <a href="${esc(p.name_source)}" target="_blank" rel="noopener">${esc(p.personal_name)}</a></p>`:''}</div>
+    <figure class="person-image ${p.portrait_available?'':'portrait-pending'}">
+      <img id="person-portrait" ${p.portrait_available?`src="${esc(p.portrait)}"`:'hidden'} alt="${esc(portraitAlt(p))}">
+      <figcaption><details><summary>${p.historical_portrait?'图像出处':'艺术想象'}</summary>${portraitCaption(p)}</details></figcaption></figure></div>
+    ${highlight?`<p class="reading-moment"><b>${year(app.year)}年</b>　${esc(highlight.text)}</p>`:''}
+    <p class="person-bio">${esc(p.bio)} ${sourceLink(p)}</p>
+    ${p.atlas?.bio ? `<details class="synopsis"><summary>另一则小传 · 江山时序</summary><p>${esc(p.atlas.bio)} ${sourceLink(p,['atlas'])}</p></details>`:''}
+    ${p.reading_question ? `<p class="reading-question">${esc(p.reading_question)}</p>`:''}`;
+  const body = story || (curated ? `<h3>生平与作品</h3><ul class="person-events">${timelineMarkup(p)}</ul>
+    <h3>影响与评价</h3><p>${esc(p.achievement)} ${sourceLink(p)}</p>
+    <p><b>编辑解读</b>　${esc(p.spirit)}</p>` : '');
+  const sources = `<details id="reading-sources" class="person-sources"><summary>史料与考据说明</summary>
+    <p>${biography} · ${esc(p.date_note)}</p>
+    ${p.atlas?`<h4>上游著录的传记与卷次</h4>${references(p.atlas.references)}`:''}
+    ${p.sources.map(s=>`<section><p><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>
+      <small>${esc(s.type)} · ${esc(s.note)}</small><small>核对日期 ${esc(s.checked_on)}
+      ${s.cached_text && s.cached_text!==s.url?` · <a href="${esc(s.cached_text)}" target="_blank" rel="noopener">本机原文快照</a>`:''}</small></p>
+      ${s.excerpt?`<details class="source-excerpt"><summary>原文节选 · ${esc(s.locator||'本人相关段落')}</summary><blockquote>${esc(s.excerpt)}</blockquote></details>`:''}</section>`).join('')}
+    <p>导读与编辑解读仅供参考。史料中的异说请结合原文考订。</p></details>`;
+  pane.innerHTML = heading + `<article class="person-article">${intro}
+    <nav class="reading-nav" aria-label="条目目录">
+      ${story?'<button data-section=".life-story">人生篇章</button>':''}
+      ${p.life_story?.works.length?'<button data-section=".life-work">读作品</button>':''}
+      ${p.atlas?`<button data-section="#reading-atlas">行迹与史事 ${p.atlas.entries.length}</button>`:''}
+      ${p.reign_spans?.length?'<button data-section=".person-reigns">纪年</button>':''}
+      <button data-section="#reading-sources">史料</button>
+    </nav>
+    ${reignMarkup(p)}${body}${atlasTimeline(p)}${sources}
+    <div class="person-actions">${p.route_available?'<button id="person-route">在地图看原作行迹</button>':''}
+    <a href="${esc(routeUrl(p))}" id="person-share">人物固定链接</a><button id="person-export">保存人物资料</button></div>
+    ${portraitTools(p)}</article>`;
+  const article = pane.querySelector('.person-article');
+  const back = pane.querySelector('#people-back');
+  back.onclick = () => list(true);
+  pane.querySelector('.people-close').onclick = () => toggle(false);
+  article.querySelectorAll('[data-section]').forEach(button => button.onclick = () => {
+    const section = (button.dataset.section==='#reading-atlas' && article.querySelector('.reading-now')) ||
+      article.querySelector(button.dataset.section);
+    if (!section) return;
+    if (section.tagName === 'DETAILS') section.open = true;
+    section.tabIndex = -1;
+    section.focus({preventScroll:true});
+    section.scrollIntoView({block:'start'});
+  });
+  article.querySelectorAll('[data-related]').forEach(b => b.onclick = () => detail(timeline.byId.get(b.dataset.related),true));
+  article.querySelectorAll('[data-year],[data-life-location]').forEach(b => b.onclick = () => {
+    app.stopAutoplay();
+    if (b.dataset.year) {
+      fromArticle = true;
+      try { app.jumpToYear(Number(b.dataset.year)); } finally { fromArticle = false; }
+      pane.querySelector('.people-count').textContent = year(app.year) + ' 年';
+      pane.querySelector('#person-share').setAttribute('href', routeUrl(p));
+      pane.querySelector('.reading-moment')?.remove();
+      markYear();
+    }
+    if (b.dataset.lng) app._panToward(Number(b.dataset.lng), Number(b.dataset.lat));
+    article.querySelector('.person-map-year')?.remove();
+    const feedback = document.createElement('span');
+    feedback.className = 'person-map-year';
+    feedback.setAttribute('role', 'status');
+    feedback.textContent = b.dataset.lng ? '地图已定位 · 地点为示意' : '地图已切换到' + year(app.year) + '年';
+    b.after(feedback);
+  });
+  pane.querySelector('#person-route')?.addEventListener('click',()=>{app.stopAutoplay();toggle(false);app._openPerson(p.id)});
+  pane.querySelector('#person-export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.download=`${p.name}-人物资料.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  pane.querySelector('#portrait-generate')?.addEventListener('click',()=>generate(p));
+  pane.querySelector('#portrait-cancel')?.addEventListener('click',cancel);
+  markYear();
+  if (focus) back.focus({preventScroll:true});
+  if (!PUBLIC_MODE && job?.person===p.id) poll(job.id);
+}
+function markYear() {
+  pane.querySelectorAll('[data-atlas-year]').forEach(item =>
+    item.classList.toggle('reading-now', Number(item.dataset.atlasYear) === app.year));
+}
+
 async function generate(p){
  const prompt=pane.querySelector('#portrait-prompt').value.trim();if(!prompt){pane.querySelector('#portrait-status').textContent='请先填写画面描述。';return}
  try{const r=await fetch('/api/portraits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person:p.id,prompt})});const a=await r.json();if(!r.ok)throw Error(a.error);job={id:a.id,person:p.id};sessionStorage.setItem('jiangshan-portrait-job',JSON.stringify(job));poll(a.id)}catch(e){pane.querySelector('#portrait-status').textContent='生成未启动：'+e.message+'；可稍后重试。'}
@@ -66,22 +268,81 @@ async function poll(id){
  if(selected?.id!==job?.person)return;
  const status=pane.querySelector('#portrait-status'),button=pane.querySelector('#portrait-generate'),cancelButton=pane.querySelector('#portrait-cancel');button.disabled=true;cancelButton.hidden=false;
  try{const r=await fetch('/api/portraits/'+id);const a=await r.json();if(!r.ok)throw Error(a.error);status.textContent=a.message;
+ if(selected?.id!==job?.person)return;
  if(a.state==='done'){const img=pane.querySelector('#person-portrait');img.hidden=false;img.src=a.url;img.closest('figure').classList.remove('portrait-pending','historical-portrait');img.alt=selected.name+'的AI艺术想象画像';img.closest('figure').querySelector('figcaption').textContent='本机模型新绘画 · 艺术想象，非真实相貌';const link=pane.querySelector('#portrait-download');link.hidden=false;link.href=a.url;button.disabled=false;cancelButton.hidden=true;job=null;sessionStorage.removeItem('jiangshan-portrait-job');return}
  if(['error','cancelled'].includes(a.state)){button.disabled=false;cancelButton.hidden=true;job=null;sessionStorage.removeItem('jiangshan-portrait-job');return}
  setTimeout(()=>poll(id),1500);
  }catch(e){status.textContent='无法读取任务状态：'+e.message+'。请刷新人物页后重试。';button.disabled=false;cancelButton.hidden=true}
 }
 async function cancel(){if(!job)return;await fetch('/api/portraits/'+job.id+'/cancel',{method:'POST'});}
-function toggle(open){const host=document.querySelector('#workspace-body');host.classList.toggle('people-mode',open);pane.hidden=!open;document.querySelector('#act-people').setAttribute('aria-pressed',String(open));if(open&&!selected)list();if(!open)document.querySelector('#act-people').focus();app._scheduleUrlSync();window.dispatchEvent(new Event('resize'));}
-async function init(){
- try{job=JSON.parse(sessionStorage.getItem('jiangshan-portrait-job'))}catch{}app=window.atlasApp;if(!app?.dynasties?.length){setTimeout(init,80);return}
- pane=document.createElement('aside');pane.id='people-pane';pane.setAttribute('aria-label','同代人物百科');pane.innerHTML='<p class="people-note" role="status">正在加载人物资料，请稍候…</p>';document.querySelector('#workspace-body').append(pane);document.querySelector('#workspace-body').classList.add('people-mode');
- const b=document.createElement('button');b.id='act-people';b.className='action-btn';b.textContent='同代人物';b.setAttribute('aria-pressed','true');b.onclick=()=>toggle(pane.hidden);document.querySelector('.control-strip').prepend(b);
- try{const r=await fetch('data/people/people.json');if(!r.ok)throw Error('HTTP '+r.status);const catalog=await r.json();people=catalog.people;periods=catalog.periods||[];eraRegistry=catalog.era_registry||[];const params=new URLSearchParams(location.search);if(periods.some(p=>p.id===params.get('period'))){period=params.get('period');scope='period'}
- const urlParams=app._urlStateParams;app._urlStateParams=function(...args){const p=urlParams.apply(this,args);if(selected&&!pane.hidden)p.set('bio',selected.id);if(!pane.hidden&&scope==='period'&&period)p.set('period',period);return p};
- const jump=app.jumpToYear;app.jumpToYear=function(...args){const v=jump.apply(this,args);if(!pane.hidden&&!selected)list();return v};
- if(!params.has('year'))app.jumpToYear(1082);toggle(true);const bio=params.get('bio');if(bio){const p=people.find(p=>p.id===bio);if(p)detail(p)}
- }catch(e){pane.innerHTML=`<p>人物资料加载失败：${esc(e.message)}。请刷新重试。</p>`;pane.hidden=false;document.querySelector('#workspace-body').classList.add('people-mode')}
+
+function toggle(open) {
+  document.querySelector('#workspace-body').classList.toggle('people-mode', open);
+  pane.hidden = !open;
+  const button = document.querySelector('#act-people');
+  button.setAttribute('aria-pressed', String(open));
+  if (open && !selected && timeline) list();
+  if (!open) button.focus();
+  app._scheduleUrlSync();
+  window.dispatchEvent(new Event('resize'));
+}
+const initialParams = new URLSearchParams(location.search);
+async function init() {
+  try { job = JSON.parse(sessionStorage.getItem('jiangshan-portrait-job')); } catch {}
+  app = window.atlasApp;
+  if (!app?.dynasties?.length) {setTimeout(init, 80); return;}
+  pane = document.createElement('aside');
+  pane.id = 'people-pane';
+  pane.setAttribute('aria-label', '同时期人物百科');
+  pane.innerHTML = '<p class="people-note" role="status">正在加载人物资料…</p>';
+  const host = document.querySelector('#workspace-body');
+  host.append(pane);
+  host.classList.add('people-mode');
+  const b = document.createElement('button');
+  b.id = 'act-people';
+  b.className = 'action-btn';
+  b.textContent = '人物志';
+  b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => toggle(pane.hidden);
+  document.querySelector('.control-strip').prepend(b);
+  try {
+    const r = await fetch('data/people/people.json?v=20261214');
+    if (!r.ok) throw Error('HTTP ' + r.status);
+    const catalog = await r.json();
+    people = catalog.people;
+    timeline = window.buildPeopleTimeline(catalog);
+    const urlParams = app._urlStateParams;
+    app._urlStateParams = function(...args) {
+      const p = urlParams.apply(this, args);
+      if (selected && !pane.hidden) p.set('bio', selected.id);
+      return p;
+    };
+    const jump = app.jumpToYear;
+    app.jumpToYear = function(...args) {
+      const before = this.year;
+      const result = jump.apply(this,args);
+      if (this.year !== before) {
+        query = ''; searching = false; savedScroll = 0; opener = null;
+        if (!fromArticle) {
+          selected = null;
+          if (!pane.hidden) list();
+        }
+      }
+      return result;
+    };
+    const bio = timeline.byId.get(initialParams.get('bio'));
+    const period = catalog.periods.find(p => p.id === initialParams.get('period'));
+    if (!['year','event','person','polity','trace'].some(key => initialParams.has(key))) {
+      const y = preferredYear(bio) ??
+        (period ? Math.floor((period.from + period.to)/2) : 1082);
+      app.jumpToYear(Math.max(app.minYear, Math.min(y, app.maxYear)));
+    }
+    const mapLink = ['event','person','polity','trace'].some(key => initialParams.has(key));
+    toggle(!mapLink || !!bio);
+    if (bio) detail(bio);
+  } catch (err) {
+    pane.innerHTML = `<p role="alert">人物资料加载失败（${esc(err.message)}）。请刷新页面重试。</p>`;
+  }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

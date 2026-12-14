@@ -4611,6 +4611,10 @@
       if (
         !m ||
         !m.coord ||
+        // In the biography view an automatic balloon should describe this year.
+        // Explicitly opened events and the standalone chronicle keep their original behavior.
+        (m.year !== this.year && typeof document !== 'undefined' &&
+          document.getElementById('workspace-body')?.classList.contains('people-mode')) ||
         (calloutId && this.dismissedCalloutIds && this.dismissedCalloutIds.has(calloutId))
       ) {
         this.closeMilestoneBalloon();
