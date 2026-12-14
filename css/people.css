@@ -30,10 +30,10 @@
 .life-work{border-left:1px solid #995340;padding:10px 0 10px 18px;margin:24px 0 0}
 .life-work h5{font:600 21px/1.6 var(--serif-stack);margin:0 0 10px}
 .life-work blockquote{font:19px/1.9 var(--serif-stack);margin:10px 0 16px;color:#623e2c}
-.life-work>p{margin:12px 0}.life-work>a{font-size:12px}.life-full-work{margin:14px 0;font-size:13px}
+.life-work>p{margin:12px 0}.life-work>a{display:inline-block;font-size:13px;padding-block:6px;margin-right:12px}.life-full-work{margin:14px 0;font-size:13px}
 .life-full-work summary{cursor:pointer;min-height:32px;line-height:2}.life-original{white-space:pre-line;font:16px/2 var(--serif-stack);margin:14px 0;overflow-wrap:anywhere}
 .life-aftermath{padding-bottom:8px}.life-aftermath h3{margin-top:28px}.life-aftermath p{margin-top:10px}
-.person-article .life-scene{margin:22px 0}.person-article .life-scene img{aspect-ratio:auto;object-fit:contain;max-height:none}
+.person-article .life-scene{margin:22px 0}.person-article .life-scene img{height:auto;aspect-ratio:1;object-fit:contain;max-height:none}
 .person-article .life-scene figcaption{padding:10px 12px;font-size:12px}
 
 @media(max-width:900px){.person-article .life-title{font-size:23px}.life-intro{font-size:16px}.life-chapter-head h4{font-size:21px}.life-work{padding-left:14px}.life-work blockquote{font-size:18px}}
@@ -144,4 +144,57 @@
     grid-template-columns:minmax(0,1fr) minmax(300px,43%);grid-template-rows:minmax(0,1fr)
   }
   #workspace-body.people-mode #people-pane {grid-column:2;grid-row:1}
+}
+
+/* A compact evidence line above the list, using the same paper and type as the index. */
+#people-pane .early-note { padding:10px 18px; font:13px/1.65 var(--serif-stack); color:#5e4d3e; border-bottom:1px solid #cfc4b5; }
+#people-pane .early-note summary { cursor:pointer; font-weight:600; color:#833728; }
+#people-pane .early-note p { margin:6px 0; }
+#people-pane .early-note a,.site-key a,.ev-src a { color:#813728; text-decoration:underline; text-underline-offset:3px; }
+#people-pane .early-note a { display:block; }
+#people-pane .period-note {margin:12px 0;padding:8px 0;border:0}
+#people-pane .period-note .source-inline {display:inline-block}
+.site-key { max-width:290px; font-size:12px; line-height:1.6; color:#574638; }
+.site-key p { margin:3px 0; }
+.site-key-links { display:flex; gap:3px 12px; flex-wrap:wrap; }
+.site-key-links button { padding:2px 0; background:none; border:0; font:inherit; font-weight:600; color:#87392e; cursor:pointer; }
+.site-key-links button:is(:focus-visible,:hover) { text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:900px) {
+  #map-key:not(.is-mobile-expanded) .site-key { display:none; }
+  #map-key.is-mobile-expanded:has(.site-key) { z-index:10; }
+  .site-key-links button { min-height:30px; }
+  #people-pane .early-note { padding:7px 14px; }
+}
+
+/* Relationships are part of a biography, not a second sidebar. */
+#people-pane #previous-person {border:none;background:none;padding:3px 5px;font-size:13px;color:#863324;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#people-pane #previous-person:hover {text-decoration:underline;text-underline-offset:4px}
+#people-pane .detail-heading #people-back {flex:none}
+.person-connections ol {margin:0;padding:0;list-style:none}
+.person-connections li {padding:9px 0 15px;border-block-start:1px solid #d5cbbb}
+.person-connections p {margin:4px 0;font:15px/1.9 var(--serif-stack)}
+.person-connections small {display:flex;gap:3px 12px;flex-wrap:wrap;line-height:1.7}
+.person-connections small a {color:#72573f;text-decoration:underline;text-underline-offset:3px}
+.connection-header {display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;color:#6e543c;font-size:13px}
+#people-pane .connection-header button.crosslink {display:inline-flex;align-items:center;font:600 19px/1.5 var(--serif-stack)}
+#people-pane .connection-header button.year-link {margin-inline-start:auto;font-size:13px;font-variant-numeric:tabular-nums}
+@media (max-width:420px) {
+  #people-pane .detail-heading:has(#previous-person) .people-count {display:none}
+  #people-pane .detail-heading #previous-person {margin-right:auto}
+}
+
+.king-sequence {display:flex;align-items:center;gap:2px 12px;flex-wrap:wrap;font:13px/1.6 var(--serif-stack);color:#675645}
+.king-sequence span {font-weight:600}
+/* Leave room for southern sites behind the legend on short phone maps. */
+@media (max-width:900px) and (max-height:810px) {
+  #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) {
+    padding:0;
+  }
+  #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) .key-phase-badge {
+    display:none;
+  }
+  #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) .key-mobile-toggle {
+    min-height:32px;
+    padding-inline:10px;
+  }
 }

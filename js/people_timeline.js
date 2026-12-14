@@ -17,9 +17,17 @@
       for (const e of p.atlas?.entries || []) {
         add(e.year, e.place + ' · ' + e.text.split('：')[0], e.kind === 'J' ? 1 : 4, e.kind === 'J' ? 'journey' : 'context');
       }
-      for (const c of p.life_story?.chapters || []) add(c.year, c.place + ' · ' + c.title, 2);
+      for (const c of p.life_story?.chapters || []) {
+        add(c.year, c.place + ' · ' + c.title, 2, c.year < -841 ? 'estimated' : 'life');
+      }
       if (p.profile_level === 'curated_biography') {
-        for (const e of p.events) add(e.year, e.text, 3);
+        for (const e of p.events) add(e.year, e.text, 3, e.context?'context':e.estimated?'estimated':'life');
+      }
+      for (const e of p.period_events || []) {
+        add(e.year, e.text, 3.1 + e.order / 100, e.year < -841 ? 'period' : 'context');
+      }
+      for (const e of p.connections || []) {
+        add(e.year, e.name + ' · ' + e.kind + '。' + e.text, 3.5, e.year < -841 ? 'estimated' : 'connection');
       }
       if (p.date_status === 'reference') {
         add(p.death, '卒于这一年', 4);
@@ -47,14 +55,17 @@
         // A discontinuous reign cannot stand in for a lifespan. A dated work may
         // establish a single year even when no biographical interval is known.
         const reignOnly = p.profile_level === 'sourced_reference_card' && p.birth == null && p.reign_spans?.length;
-        const present = reigns.length || moment || (!reignOnly && p.year_filter_reliable !== false &&
+        const period = p.witness_period;
+        const inPeriod = period && period.start <= year && year <= period.end;
+        const present = reigns.length || moment || inPeriod || (!reignOnly && p.year_filter_reliable !== false &&
           p.filter_start != null && p.filter_end != null && p.filter_start <= year && year <= p.filter_end);
         if (q ? !index.includes(q) : !present) continue;
         const rank = q && normalize(p.name) === q ? -2 : q && p.aliases.some(a => normalize(a) === q) ? -1 :
-          moment?.priority ?? (reigns.length ? 5 : p.life_story ? 6 : p.atlas ? 7 : 8);
+          moment?.priority ?? (reigns.length ? 5 : p.life_story ? 6 : p.atlas ? 7 : inPeriod ? 9 : 8);
         results.push({p, moment, reigns, rank});
       }
       return results.sort((a,b) => a.rank - b.rank || (a.p.filter_start ?? 9999) - (b.p.filter_start ?? 9999)
+        || (a.p.succession_order ?? 999) - (b.p.succession_order ?? 999)
         || a.p.name.localeCompare(b.p.name,'zh-CN'));
     }
     return {at, byId};

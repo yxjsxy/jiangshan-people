@@ -13,8 +13,9 @@
   function workMarkup(work) {
     return `<section class="life-work"><h5>${esc(work.title)}</h5><blockquote>${esc(work.quote)}</blockquote>
       <p>${esc(work.context)}</p><p class="life-date-note">${esc(work.date_note)}</p>
-      ${work.full_text ? `<details class="life-full-work"><summary>${work.title.includes('传习录')?'展开这则语录':work.full_text.startsWith('樂府詩集')?'展开所引版本':'展开这篇作品'}</summary><div class="life-original">${esc(work.full_text)}</div></details>` : ''}
-      <a href="${esc(work.source.url)}" target="_blank" rel="noopener">核对作品原文与版本 ↗</a></section>`;
+      ${work.full_text ? `<details class="life-full-work"><summary>${work.reading_label ? esc(work.reading_label) : work.title.includes('传习录')?'展开这则语录':work.full_text.startsWith('樂府詩集')?'展开所引版本':'展开这篇作品'}</summary><div class="life-original">${esc(work.full_text)}</div></details>` : ''}
+      <a href="${esc(work.source.url)}" target="_blank" rel="noopener">核对作品原文与版本 ↗</a>
+      ${work.facsimile ? `<a href="${esc(work.facsimile)}" target="_blank" rel="noopener noreferrer">查看手稿影像 ↗</a>` : ''}</section>`;
   }
 
   window.JiangshanLifeStory = (person, sources) => {
@@ -24,18 +25,18 @@
     return `<section class="life-story" aria-label="${esc(person.name)}的人生篇章">
       <h3 class="life-title">${esc(story.title)}</h3><p class="life-intro">${esc(story.intro)}</p>
       <p class="life-editor-note">分章据所引传记整理，情感与意义为编辑互读；不虚构独白。作品作年、归属与史料异说分别标注。</p>
-      ${story.scene ? `<figure class="life-scene"><img src="${esc(story.scene.file)}" alt="${esc(story.scene.alt)}" loading="lazy"><figcaption>${esc(story.scene.caption)}</figcaption></figure>` : ''}
+      ${story.scene ? `<figure class="life-scene"><img width="1024" height="1024" src="${esc(story.scene.file)}" alt="${esc(story.scene.alt)}" loading="lazy"><figcaption>${esc(story.scene.caption)}</figcaption></figure>` : ''}
       <nav class="life-route" aria-label="人生章节与地点">${story.chapters.map((c,i) => `<a href="#life-chapter-${i}">${esc(c.place)}</a>`).join('<span aria-hidden="true"> → </span>')}</nav>
       <ol class="life-chapters">${story.chapters.map((chapter,i) => {
         const locations=chapter.place.split('—').filter(name=>centers[name]);
         return `<li id="life-chapter-${i}"><div class="life-chapter-head"><p class="life-time">${esc(chapter.time_label)} · ${esc(chapter.place)}</p><h4>${esc(chapter.title)}</h4></div>
           <p>${esc(chapter.display_text||chapter.text)} ${sources(person, chapter.source_ids)}</p>
-          ${chapter.reading_note?`<details class="life-reading-note"><summary>考据与阅读说明</summary><p>${esc(chapter.reading_note)}</p></details>`:''}<div class="life-map-actions">${chapter.year != null ? `<button data-year="${chapter.year}">地图看 ${chapter.year<0?'前'+(-chapter.year):chapter.year} 年</button>` : ''}
+          ${chapter.reading_note?`<details class="life-reading-note"><summary>考据与阅读说明</summary><p>${esc(chapter.reading_note)}</p></details>`:''}<div class="life-map-actions">${chapter.year != null ? `<button data-year="${chapter.year}">地图看 ${chapter.year < -841 ? '约' : ''}${chapter.year<0?'前'+(-chapter.year):chapter.year} 年</button>` : ''}
           ${locations.map(name=>`<button data-life-location="${i}" data-lng="${centers[name][0]}" data-lat="${centers[name][1]}" title="今城市中心示意，不代表人物确切活动古址">地图看${esc(name)}</button>`).join('')}</div>
           ${story.works.filter(w => w.after_chapter === i + 1).map(workMarkup).join('')}</li>`;
       }).join('')}</ol>
       ${moreWorks.length ? `<h3>再读几篇作品</h3>${moreWorks.map(workMarkup).join('')}` : ''}
-      <section class="life-aftermath"><h3>三点回望</h3><ul class="person-points"><li><b>人生转折</b>　${esc(story.chapters[Math.min(2,story.chapters.length-1)].title)}。 ${sources(person)}</li><li><b>功绩与后果</b>　${esc(story.legacy)} ${sources(person)}</li><li><b>精神与局限 · 编辑解读</b>　${esc(person.spirit)}。</li></ul>
+      <section class="life-aftermath"><h3>三点回望</h3><ul class="person-points"><li><b>人生转折</b>　${esc(story.chapters[Math.min(2,story.chapters.length-1)].title)}。 ${sources(person,story.chapters[Math.min(2,story.chapters.length-1)].source_ids)}</li><li><b>功绩与后果</b>　${esc(story.legacy)} ${sources(person)}</li><li><b>精神与局限 · 编辑解读</b>　${esc(person.spirit).replace(/。$/,'')}。</li></ul>
       <h3>后世如何记住他／她</h3><p>${esc(story.culture)}</p><p class="life-date-note">此栏属于文化接受与阅读提示；后世故事、影视对白、艺术形象均不反向当作本人史实。</p></section>
     </section>`;
   };

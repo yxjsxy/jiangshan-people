@@ -1,20 +1,54 @@
 {
   "project": "jiangshan-people",
   "exported_on": "2026-12-14",
-  "source_commit": "c15b3b2018486b24de20229b7e1d4ae6afb21edb",
+  "source_commit": "8d67847c35dad8701769490c190b0ea2228485c1",
   "upstream": {
     "repository": "https://github.com/DeanChensj/jiangshan-map",
     "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
     "retrieved_on": "2026-11-29",
     "license": "GPL-3.0",
-    "local_branch": "codex/jiangshan-people"
+    "local_branch": "codex/jiangshan-people",
+    "runtime_data": {
+      "commit": "e734d02ef324e999181275f16b1b12e94811702b",
+      "retrieved_on": "2026-12-14",
+      "components": [
+        "data/atlas",
+        "data/sources",
+        "js/atlas_boot.js",
+        "js/atlas_snapshots.js",
+        "js/snapshots",
+        "js/china_geo_data.js",
+        "js/map_data.js",
+        "js/lore_core.js",
+        "js/lore_detail.js",
+        "js/i18n_dict.js",
+        "js/zh_hant.js",
+        "js/event_pinyin.js",
+        "js/milestone_sources.js"
+      ],
+      "adapted_fixes": [
+        "#641",
+        "#672",
+        "#678",
+        "#700",
+        "6eb41c6",
+        "#715",
+        "#756",
+        "#780",
+        "#796",
+        "#832"
+      ],
+      "mode": "Selected data and runtime fixes only. The base commit above still identifies the original checkout."
+    }
   },
   "catalog": {
-    "people": 676,
-    "focused_lives": 74,
-    "chapters": 306,
-    "works": 53,
-    "atlas_entries": 999
+    "people": 936,
+    "focused_lives": 133,
+    "chapters": 551,
+    "works": 72,
+    "atlas_entries": 999,
+    "first_year": -1600,
+    "relationships": 424
   },
   "atlas_edition": {
     "commit": "2e621f3f3831dc5ca4d12399e9f0de08b8f05a03",
@@ -25,17 +59,17 @@
   "removed_geometry": {
     "js/atlas_boot.js": {
       "removed_prefecture_features": 3,
-      "features_before": 65,
-      "features_after": 62,
-      "rings_before": 123,
-      "rings_after": 120
+      "features_before": 66,
+      "features_after": 63,
+      "rings_before": 126,
+      "rings_after": 123
     },
     "js/atlas_snapshots.js": {
-      "removed_prefecture_features": 1809,
-      "features_before": 3656,
-      "features_after": 1847,
-      "rings_before": 4083,
-      "rings_after": 2194
+      "removed_prefecture_features": 1810,
+      "features_before": 3691,
+      "features_after": 1881,
+      "rings_before": 4242,
+      "rings_after": 2338
     }
   },
   "local_history_included": false

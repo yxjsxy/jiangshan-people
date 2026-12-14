@@ -1,0 +1,25 @@
+# 代号|文献题名|页面|正文核对词
+xs|夏商周断代工程阶段年表与殷玮璋解读|https://www.china10k.com/simp/history/1/12/12z/12z18/12z1801.htm|夏商周年表
+wu|国家民委转载《考证武王伐纣时间为何用了2000年》|https://www.neac.gov.cn/seac/c103391/202306/1164738.shtml|武王伐纣
+king|《重编国语辞典修订本》附录·中国历代帝王年表（取东周段）|https://dict.revised.moe.edu.tw/appendix.jsp?ID=2&la=0|威烈王
+bone|北京市政府·甲骨卜辞中的妇好|https://www.beijing.gov.cn/renwen/sy/whkb/202302/t20230228_2925194.html|妇好
+owl|中国国家博物馆·妇好青铜鸮尊|https://www.chnmuseum.cn/zx/gbxw/202508/t20250812_272352.shtml|妇好
+li|宝鸡市文物局·利簋|https://wwj.baoji.gov.cn/col1892/col17273/202412/t20241213_904698.html|利簋
+cap|刘庆柱·“中”与“中和”理念的考古学阐释|https://www.nopss.gov.cn/n1/2021/0113/c430752-31997959.html|郑州商城
+yong|宝鸡市文物局·秦雍城遗址|https://wwj.baoji.gov.cn/col1896/col9958/202608/t20260826_1297017.html|雍城
+pan|湖北省文化和旅游厅·商代青铜文明与盘龙城|https://wlt.hubei.gov.cn/bmdt/mtjj/202412/t20241227_5481010.shtml|盘龙城
+shu|黎海超·多学科视角下三星堆互动网络的探索|https://www.nopss.gov.cn/n1/2025/0319/c459959-40442110.html|三星堆
+east|山东宣传网·商代文明展与苏埠屯遗址|https://www.sdxc.gov.cn/whql/whqlsy/202505/t20250520_15954193.htm|苏埠屯
+zhou|宝鸡市文物局·周原遗址考古新发现|https://wwj.baoji.gov.cn/zzzb/gzdt/202504/t20250424_1142874.html|周原
+mo|墨子纪念馆·墨子生平|https://mozi.tengzhou.gov.cn/mohist-introduction/|春秋战国之际
+su|澎湃新闻·苏秦与齐秦称帝|https://m.thepaper.cn/newsDetail_forward_4031412|公元前288年
+silk|全国哲学社会科学工作办公室·史记与出土文献互证|https://www.nopss.gov.cn/n1/2019/0805/c219470-31275405.html|根据帛书
+agri|南京农业大学档案馆·《齐民要术》整理与成书时期|https://dangan.njau.edu.cn/info/1026/1225.htm|6世纪30~40年代
+chang|怀化市政府·王昌龄生平与龙标|https://www.huaihua.gov.cn/huaihua/c100195/201909/5adf82fd53ad45aabfbb8a39db1a84e2.shtml|开元十五年(727)进士
+lu|杜晓勤·二十世纪初唐文学研究|https://www.aisixiang.com/data/84964.html|卢照邻任新都尉
+yan|搜韵·晏几道小传与《全宋诗》著录|https://www.sou-yun.cn/PoemIndex.aspx?author=27313|元丰五年监颍昌许田镇
+theater|国务院参事室转载孙维佳·元曲与大都|https://www.counsellor.gov.cn/2021-05/11/c_1211150900.htm|元前期杂剧
+zaju|周育德·中国戏曲之美|https://www.nopss.gov.cn/n1/2024/0612/c458483-40255051.html|《窦娥冤》《西厢记》《汉宫秋》
+wall|国家民委·史墙盘中的青铜史书|https://www.neac.gov.cn/seac/c103391/202308/1167300.shtml|史墙盘
+gui|故宫博物院·师酉簋铭文及释读|https://intl.dpm.org.cn/BronzeBrassandCopper/59518.html|师酉
+yu|中国国家博物馆·“盂”青铜鼎|https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247375.shtml|康王二十三年

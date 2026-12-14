@@ -306,6 +306,8 @@
             campColor: (campInfo && campInfo.color) || '',
             campCalmColor: (campInfo && campInfo.calmColor) || '',
             vectorColor: (vecCampInfo && vecCampInfo.color) || '',
+            vectorStyle: st.vectorStyle || '',
+            labelPos: st.labelPos || '',
             fromStopIdx: typeof st.fromStopIdx === 'number' ? st.fromStopIdx : -1,
             fromLabelZh: st.fromLabelZh || '',
             fromLabelEn: st.fromLabelEn || '',
@@ -325,6 +327,7 @@
             prevStopCoord: sIdx > 0 ? profile.stops[sIdx - 1].coord : null,
             quoteZh: st.quoteZh || '',
             quoteEn: st.quoteEn || '',
+            labelPos: st.labelPos || '',
             dynasty: dyn,
             siteZh: st.ancientZh,
             siteEn: st.ancientEn || this._enDict(st.ancientZh),
@@ -366,10 +369,20 @@
               ) || {}
             ).stops
           : null;
+      // Number repeated years in the original journey, before any filtering or sorting.
+      const journeySourceKey = (key) => {
+        const byYear = new Map();
+        return (year) => {
+          const n = (byYear.get(year) || 0) + 1;
+          byYear.set(year, n);
+          return `journey:${key}:${year}${n > 1 ? `-${n}` : ''}`;
+        };
+      };
       const hasJourneyStops = Array.isArray(journeyStops) && journeyStops.length > 0;
       const jMinY = hasJourneyStops ? Math.min(...journeyStops.map((s) => s.year)) : Infinity;
       const jMaxY = hasJourneyStops ? Math.max(...journeyStops.map((s) => s.year)) : -Infinity;
       if (hasJourneyStops) {
+        const sourceKey = journeySourceKey(profile.journeyKey || profile.key);
         journeyStops.forEach((st, sIdx) => {
           const dyn =
             (st.dynastyKey && this.dynasties.find((d) => d.key === st.dynastyKey)) ||
@@ -385,6 +398,7 @@
             prevStopCoord: sIdx > 0 ? journeyStops[sIdx - 1].coord : null,
             quoteZh: st.quoteZh || '',
             quoteEn: st.quoteEn || '',
+            labelPos: st.labelPos || '',
             dynasty: dyn,
             siteZh: st.ancientZh,
             siteEn: st.ancientEn || this._enDict(st.ancientZh),
@@ -394,6 +408,7 @@
             textEn: `${st.titleEn}: ${st.descEn}`,
             isMapChange: Boolean(st.isMapChange),
             byPersonsTag: matchesPersonsTag(st),
+            journeySourceKey: sourceKey(st.year),
             journeyStopIdx: sIdx,
             prio: 3,
           });
@@ -402,13 +417,16 @@
       if (isMulti && !profile.isRelic) {
         for (const j of HistoricalAtlasController.HISTORICAL_JOURNEYS) {
           if (j.key === profile.key || j.key === profile.journeyKey) continue;
+          const sourceKey = journeySourceKey(j.key);
           (j.stops || []).forEach((st, sIdx) => {
+            const key = sourceKey(st.year);
             if (!st.coord || st.year < minY - 2 || st.year > maxY + 3) return;
             if (!matchesPersonsTag(st)) return;
             const dyn =
               this.dynasties[this._findDynastyIndex(st.year)] || this.dynasties[0];
             raw.push({
               src: 'J_CO',
+              journeySourceKey: key,
               year: st.year,
               month: st.month || 6 + sIdx * 0.01,
               coord: st.coord,
@@ -463,7 +481,11 @@
           }
           const rawSite = m.site || d.seat || '';
           if (profile.key === 'liubang' && m.year === -207 && rawSite.startsWith('巨鹿')) continue;
+          if (profile.key === 'wangmang' && m.year === 22 && rawSite.startsWith('成昌')) continue;
+          if (profile.key === 'gongsunshu' && m.year === 24 && rawSite.startsWith('邯郸')) continue;
+          if (profile.key === 'gongsunshu' && m.year === 25 && rawSite.startsWith('洛阳')) continue;
           if (profile.key === 'sunquan' && m.year === 230 && rawSite.startsWith('夷洲')) continue;
+          if (profile.key === 'yuefei' && m.year === 1141 && rawSite.startsWith('淮河')) continue;
           const mKey = `${d.key}:${m.year}`;
           const mHit = this.enLocale.milestones && this.enLocale.milestones[mKey];
           const rawSiteEn =
@@ -607,6 +629,7 @@
         }
         deduped.push(ev);
       }
+      deduped.sort((a, b) => a.year - b.year || (a.month || 6.5) - (b.month || 6.5));
       if (canCacheSolo && this._soloPersonEventsCache) {
         this._soloPersonEventsCache.set(profile, {
           snapRef,
@@ -2129,14 +2152,137 @@
           numTxt.textContent = String(idx + 1);
         } else {
           const rDisc = isCur ? 7.4 : isMulti ? 5.4 : 5.6;
-          if (isCur) {
-            this._svgNode('circle', { class: 'jn-pulse', r: 11.4 }, inner);
-          } else if (!isStory && cl.stackCount > 1 && !dimmed) {
-            this._svgNode('circle', { class: 'jn-stack-ring', r: (rDisc + 2.1).toFixed(1) }, inner);
+          const curStepNum = isMulti ? idx + 1 : ev.personStepNum || idx + 1;
+          const stackNums =
+            !isMulti && !isStory && cl.stackCount > 1
+              ? (cl.stackPeers || [idx])
+                  .map((pIdx) => events[pIdx]?.personStepNum || pIdx + 1)
+                  .sort((a, b) => a - b)
+              : null;
+          const compactStackLabel = stackNums ? stackNums.join('·') : '';
+          const useStackPill = Boolean(
+            stackNums &&
+              (stackNums.length === 2 ||
+                (stackNums.length === 3 && compactStackLabel.length <= 5))
+          );
+          if (useStackPill && isCur) {
+            const pillH = 14.4;
+            const slotW = stackNums.some((n) => n >= 10) ? 12.6 : 11.2;
+            const pillW = slotW * stackNums.length + 3.6;
+            this._svgNode(
+              'rect',
+              {
+                class: 'jn-pulse jn-pulse-pill',
+                x: (-pillW * 0.5 - 2.4).toFixed(1),
+                y: (-pillH * 0.5 - 2.4).toFixed(1),
+                width: (pillW + 4.8).toFixed(1),
+                height: (pillH + 4.8).toFixed(1),
+                rx: (pillH * 0.5 + 2.4).toFixed(1),
+              },
+              inner
+            );
+            this._svgNode(
+              'rect',
+              {
+                class: 'jn-stack-cur-pill',
+                x: (-pillW * 0.5).toFixed(1),
+                y: (-pillH * 0.5).toFixed(1),
+                width: pillW.toFixed(1),
+                height: pillH.toFixed(1),
+                rx: (pillH * 0.5).toFixed(1),
+              },
+              inner
+            );
+            stackNums.forEach((num, k) => {
+              const cx = (k - (stackNums.length - 1) * 0.5) * slotW;
+              if (num === curStepNum) {
+                this._svgNode(
+                  'circle',
+                  { class: 'jn-stack-cur-dot', cx: cx.toFixed(1), cy: '0', r: '5.7' },
+                  inner
+                );
+              }
+              const numTxt = this._svgNode(
+                'text',
+                {
+                  class: `jn-num ${num === curStepNum ? 'is-stack-cur-active' : 'is-stack-cur-peer'}`,
+                  x: cx.toFixed(1),
+                  y: '0.5',
+                },
+                inner
+              );
+              numTxt.textContent = String(num);
+            });
+          } else if (useStackPill) {
+            const pillH = rDisc * 2;
+            const pillW =
+              compactStackLabel.length <= 3
+                ? 21.6
+                : compactStackLabel.length === 4
+                  ? 25.6
+                  : 29.6;
+            this._svgNode(
+              'rect',
+              {
+                class: 'jn-disc is-stack-pill',
+                x: (-pillW * 0.5).toFixed(1),
+                y: (-pillH * 0.5).toFixed(1),
+                width: pillW.toFixed(1),
+                height: pillH.toFixed(1),
+                rx: (pillH * 0.5).toFixed(1),
+              },
+              inner
+            );
+            const numTxt = this._svgNode(
+              'text',
+              { class: 'jn-num is-stack-pill-num', y: '0.5' },
+              inner
+            );
+            numTxt.textContent = compactStackLabel;
+          } else {
+            if (isCur) {
+              this._svgNode('circle', { class: 'jn-pulse', r: 11.4 }, inner);
+            } else if (!isStory && cl.stackCount > 1 && !dimmed) {
+              this._svgNode('circle', { class: 'jn-stack-ring', r: (rDisc + 2.1).toFixed(1) }, inner);
+            }
+            this._svgNode('circle', { class: 'jn-disc', r: rDisc }, inner);
+            const numTxt = this._svgNode('text', { class: 'jn-num', y: '0.5' }, inner);
+            numTxt.textContent = String(curStepNum);
+            if (stackNums && stackNums.length >= 3 && !dimmed) {
+              const badgeTxt = `×${stackNums.length}`;
+              const bw = badgeTxt.length >= 3 ? 14.4 : 11.8;
+              const bh = 8.4;
+              const bx = rDisc + 3.2;
+              const by = -rDisc * 0.78;
+              this._svgNode(
+                'rect',
+                {
+                  class: 'jn-stack-count-bg',
+                  x: (bx - bw * 0.5).toFixed(1),
+                  y: (by - bh * 0.5).toFixed(1),
+                  width: bw.toFixed(1),
+                  height: bh.toFixed(1),
+                  rx: (bh * 0.5).toFixed(1),
+                },
+                inner
+              );
+              const cntEl = this._svgNode(
+                'text',
+                { class: 'jn-stack-count-txt', x: bx.toFixed(1), y: (by + 0.35).toFixed(1) },
+                inner
+              );
+              cntEl.textContent = badgeTxt;
+            }
           }
-          this._svgNode('circle', { class: 'jn-disc', r: rDisc }, inner);
-          const numTxt = this._svgNode('text', { class: 'jn-num', y: '0.5' }, inner);
-          numTxt.textContent = String(isMulti ? idx + 1 : ev.personStepNum || idx + 1);
+          if (stackNums && stackNums.length > 1) {
+            const tipSite =
+              this.locale === 'en' ? ev.siteEn || this.trTerm(ev.siteZh) : this._zh(ev.siteZh);
+            const tip = this._svgNode('title', {}, g);
+            tip.textContent =
+              this.locale === 'en'
+                ? `${tipSite} (Stops ${stackNums.join(', ')} — click to cycle)`
+                : this._zh(`${tipSite}（第 ${stackNums.join('、')} 站，点击切换）`);
+          }
         }
 
         const showStartLbl = isMulti && (ev.personStepIdx === 0 || isStepOrigin) && !dimmed;
@@ -2328,12 +2474,22 @@
       const loreEl = this._id('genealogy-lore');
       if (loreEl) {
         if (isMulti) {
+          const isAdhocTrack = (tr) => String(tr.profile.key || '').startsWith('adhoc_');
           const validSpans = tracks
             .map((tr) => ({
               tr,
               span: Array.isArray(tr.profile.span) ? tr.profile.span : null,
             }))
-            .filter((item) => item.span);
+            .filter(
+              (item) =>
+                item.span &&
+                item.span.length >= 2 &&
+                !item.tr.profile.spanUnknown &&
+                !isAdhocTrack(item.tr) &&
+                item.span.slice(0, 2).every(Number.isFinite) &&
+                item.span[1] >= item.span[0]
+            );
+          const completeDates = validSpans.length === tracks.length;
           let minSpan = Infinity;
           let maxSpan = -Infinity;
           let ovStart = -Infinity;
@@ -2344,9 +2500,15 @@
             if (span[0] > ovStart) ovStart = span[0];
             if (span[1] < ovEnd) ovEnd = span[1];
           }
-          const hasCommonOverlap = validSpans.length >= 2 && ovEnd >= ovStart;
+          const hasCommonOverlap = completeDates && validSpans.length >= 2 && ovEnd >= ovStart;
           const ovYears = hasCommonOverlap ? Math.max(1, ovEnd - ovStart + 1) : 0;
-          const badgeLabel = isEn ? 'Co-Lifespan' : '同世交集';
+          const badgeLabel = !completeDates
+            ? isEn
+              ? 'Lifespans'
+              : '生卒并观'
+            : isEn
+              ? 'Co-Lifespan'
+              : '同世交集';
           const rangeLabel = hasCommonOverlap
             ? isEn
               ? `${ovYears} yrs (${fmtYrShort(ovStart)}–${fmtYrShort(ovEnd)})`
@@ -2356,7 +2518,7 @@
               : `隔代并观 · 跨 ${Math.max(1, maxSpan - minSpan)} 载`;
 
           let ganttHtml = '';
-          if (validSpans.length >= 2 && maxSpan > minSpan) {
+          if (completeDates && validSpans.length >= 2 && maxSpan > minSpan) {
             const totalW = Math.max(1, maxSpan - minSpan);
             const ovLeft = hasCommonOverlap ? ((ovStart - minSpan) / totalW) * 100 : 0;
             const ovWidth = hasCommonOverlap ? Math.max(1.5, ((ovEnd - ovStart) / totalW) * 100) : 0;
@@ -2387,6 +2549,26 @@
             ganttHtml = `<div class="mp-span-chart">${rowsHtml}</div>`;
           }
 
+          const headBodyHtml = !completeDates
+            ? tracks
+                .map((tr) => {
+                  const pName = escHtml(isEn ? tr.profile.en : tr.profile.zh);
+                  const isAdhocTr = isAdhocTrack(tr);
+                  const rawSpan = Array.isArray(tr.profile.span) ? tr.profile.span : null;
+                  const validSpanPair =
+                    rawSpan &&
+                    rawSpan.length >= 2 &&
+                    rawSpan.slice(0, 2).every(Number.isFinite) &&
+                    rawSpan[1] >= rawSpan[0];
+                  const spanStr = validSpanPair
+                    ? this._formatPersonSpan(rawSpan, isAdhocTr, tr.profile.spanUnknown)
+                    : '';
+                  const labelSpan = spanStr || (isEn ? ' (?–?)' : '（？—？）');
+                  return `<span class="pass-lore-desc"><span style="color:${tr.color};font-weight:600">${pName}</span>${escHtml(labelSpan)}</span>`;
+                })
+                .join('')
+            : `<span class="pass-lore-range">${rangeLabel}</span>`;
+
           const sharedStops = [];
           events.forEach((ev, idx) => {
             if (!ev.isSharedEncounter) return;
@@ -2410,7 +2592,7 @@
             : '';
 
           loreEl.innerHTML =
-            `<div class="pass-lore-head"><span class="pass-lore-badge">${badgeLabel}</span><span class="pass-lore-range">${rangeLabel}</span></div>` +
+            `<div class="pass-lore-head"><span class="pass-lore-badge">${badgeLabel}</span>${headBodyHtml}</div>` +
             ganttHtml +
             sharedLineHtml;
           loreEl.classList.remove('is-hidden');

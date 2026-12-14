@@ -33,23 +33,52 @@ class PublicationTest(unittest.TestCase):
 
     def test_catalog_depth_and_era_coverage(self):
         people = self.data['people']
-        self.assertEqual(len(people), 676)
+        self.assertEqual(len(people), 936)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertEqual(len(focused), 74)
+        self.assertEqual(len(focused), 133)
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertEqual(sum(len(p['life_story']['chapters']) for p in focused), 306)
-        self.assertEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 53)
+        self.assertEqual(sum(len(p['life_story']['chapters']) for p in focused), 551)
+        self.assertEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 72)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
         self.assertEqual(len(profiles), 193)
         self.assertEqual(sum(len(p['entries']) for p in profiles), 999)
         self.assertEqual(sum(p.get('date_status') == 'reference' for p in people), 219)
         self.assertEqual(sum(bool(p.get('personal_name')) for p in people), 232)
         ids = {p['id'] for p in people}
-        self.assertEqual(len(self.data['era_registry']), 532)
+        self.assertEqual(len(self.data['era_registry']), 567)
         self.assertTrue(all(row['person_id'] in ids for row in self.data['era_registry']))
+
+    def test_reading_edition_and_dynasty_entry(self):
+        people = self.data['people']
+        index = {p['id']:p for p in people}
+        links = [r for p in people for r in p.get('connections', [])]
+        self.assertEqual(len(links), 2 * 424)
+        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 240)
+        self.assertEqual(sum(bool(p.get('king_sequence')) for p in people), 67)
+        self.assertTrue(all(c['id'] in index for c in links))
+        html = (ROOT / 'index.html').read_text()
+        self.assertIn('min="-1600"', html)
+        self.assertIn('<h2 id="dynasty-title">商</h2>', html)
+        self.assertIn('商代开端', html)
+        for script in ('people_early.js', 'people_origins.js'):
+            self.assertTrue((ROOT / 'js' / script).is_file())
+            self.assertLess(html.index('src="js/' + script), html.index('id="atlas-app-script"'))
+        info = json.loads((ROOT / 'PUBLICATION.json').read_text())['catalog']
+        self.assertEqual(info['first_year'], -1600)
+        self.assertEqual(info['relationships'], len(links)//2)
+        self.assertEqual(info['works'], 72)
+        self.assertEqual(info['chapters'], 551)
+        xu = index['xu_guangqi']['life_story']['works'][0]
+        self.assertIn('由顯入微', xu['full_text'])
+        self.assertTrue(xu['full_text'].endswith('吳淞徐光啟書。'))
+        self.assertNotIn('凡三易稿', xu['full_text'])
+        for p in people:
+            for work in p.get('life_story',{}).get('works',[]):
+                self.assertNotIn('返回頂部', work['full_text'])
+                self.assertNotIn('参阅维基百科中的', work['full_text'])
 
     def test_sources_and_images_are_usable(self):
         for person in self.data['people']:
@@ -106,7 +135,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b'window.JIANGSHAN_PUBLIC=false;', body)
         code, body = self.request('/health')
-        self.assertEqual(json.loads(body)['people'], 676)
+        self.assertEqual(json.loads(body)['people'], 936)
         self.assertEqual(self.request('/data/people/people.json')[0], 200)
 
     def test_full_map_bundle_loads_before_the_application(self):

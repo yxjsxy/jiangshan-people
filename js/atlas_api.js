@@ -870,6 +870,10 @@
     }
 
     _inspectCoord(cLng, cLat, d, snap, year = this.year) {
+      // A route can still render when the optional place layer is offline.
+      if (typeof this._resolveEraPlaceAt !== 'function') {
+        return { polity:null, regions:[], prefectures:[], modernProvince:null, nearestCity:null };
+      }
       const isEn = this.locale === 'en';
       const eraHit = this._resolveEraPlaceAt(cLng, cLat, d, snap, undefined, undefined, year);
       const modernProvince = eraHit.modernLoc.inModernChina
@@ -1204,6 +1208,16 @@
       this._applyCamera(true);
     }
 
+    _inspectPersonSpan(profile) {
+      const unknown = String(profile.key || '').startsWith('adhoc_')
+        ? 'both' : profile.spanUnknown;
+      return [0, 1].map((i) => {
+        const year = profile.span && profile.span[i];
+        return unknown === 'both' || unknown === (i ? 'death' : 'birth') || !Number.isFinite(year)
+          ? null : year;
+      });
+    }
+
     inspect({ year, place, lng, lat, zoom, person, stop } = {}) {
       const isEn = this.locale === 'en';
       const personProfiles = person ? this._resolvePersonProfiles(person) : [];
@@ -1238,7 +1252,7 @@
                 key: p.key,
                 zh: this._zh(p.zh),
                 en: p.en,
-                span: p.span,
+                span: this._inspectPersonSpan(p),
               })),
               stop: stopIdx,
               totalEvents: personEvents.length,
@@ -1295,7 +1309,7 @@
                 en: personProfile.en,
                 courtesyZh: this._zh(personProfile.courtesyZh || ''),
                 courtesyEn: personProfile.courtesyEn || '',
-                span: personProfile.span,
+                span: this._inspectPersonSpan(personProfile),
                 stop: stopIdx,
                 totalEvents: personEvents.length,
                 events: personEvents.map((ev, i) => ({
@@ -1845,7 +1859,7 @@
           typeof window !== 'undefined' &&
           typeof this._isGenealogyLoaded === 'function' &&
           !this._isGenealogyLoaded() &&
-          q.has('trace')
+          ['trace','person','event','journey','place','lng'].some(k => q.has(k))
         ) {
           tasks.push(this._ensureGenealogy());
         }
@@ -2125,14 +2139,14 @@
         {
           name: 'jiangshan_locate',
           description:
-            'Locate a historical Chinese place, poem site, battle, or multi-stop route on the Jiangshan Historical Atlas (403 BCE – 2026 CE), move the map camera, open the 2,400-year administrative genealogy card, and return structured historical context.',
+            'Locate a historical Chinese place, poem site, battle, or multi-stop route on the Jiangshan Historical Atlas (c. 1600 BCE – 2027 CE), move the map camera, open the historical place card, and return structured historical context.',
           inputSchema: {
             type: 'object',
             properties: {
               year: {
                 type: ['integer', 'string'],
                 description:
-                  'Historical year (-403 to 2026, negative for BCE, no year 0) or comma-separated years for multi-year routes.',
+                  'Historical year (-1600 to 2027, negative for BCE, no year 0) or comma-separated years for multi-year routes.',
               },
               place: {
                 type: 'string',
@@ -2181,7 +2195,7 @@
             properties: {
               year: {
                 type: ['integer', 'string'],
-                description: 'Historical year (-403 to 2026) or comma-separated years.',
+                description: 'Historical year (-1600 to 2027) or comma-separated years.',
               },
               place: {
                 type: 'string',

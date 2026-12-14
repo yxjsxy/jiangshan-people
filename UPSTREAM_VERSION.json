@@ -1,1 +1,39 @@
-{"repository":"https://github.com/DeanChensj/jiangshan-map","commit":"9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1","retrieved_on":"2026-11-29","license":"GPL-3.0","local_branch":"codex/jiangshan-people"}
+{
+  "repository": "https://github.com/DeanChensj/jiangshan-map",
+  "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
+  "retrieved_on": "2026-11-29",
+  "license": "GPL-3.0",
+  "local_branch": "codex/jiangshan-people",
+  "runtime_data": {
+    "commit": "e734d02ef324e999181275f16b1b12e94811702b",
+    "retrieved_on": "2026-12-14",
+    "components": [
+      "data/atlas",
+      "data/sources",
+      "js/atlas_boot.js",
+      "js/atlas_snapshots.js",
+      "js/snapshots",
+      "js/china_geo_data.js",
+      "js/map_data.js",
+      "js/lore_core.js",
+      "js/lore_detail.js",
+      "js/i18n_dict.js",
+      "js/zh_hant.js",
+      "js/event_pinyin.js",
+      "js/milestone_sources.js"
+    ],
+    "adapted_fixes": [
+      "#641",
+      "#672",
+      "#678",
+      "#700",
+      "6eb41c6",
+      "#715",
+      "#756",
+      "#780",
+      "#796",
+      "#832"
+    ],
+    "mode": "Selected data and runtime fixes only. The base commit above still identifies the original checkout."
+  }
+}

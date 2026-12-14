@@ -3,9 +3,13 @@ Based on 江山时序 Jiangshan Atlas by DeanChensj.
 Upstream: https://github.com/DeanChensj/jiangshan-map
 Additional profile, chronicle and monarch name data from DeanChensj/jiangshan-map
 revision 2e621f3f3831dc5ca4d12399e9f0de08b8f05a03, integrated 2026-12-14.
+Atlas data and selected timeline, search, event and chronicle fixes adapted from
+revision e734d02ef324e999181275f16b1b12e94811702b, integrated 2026-12-14.
 Upstream copyright © 2026 DeanChensj. Code: GPL-3.0; see LICENSE.
 Modified 2026-11-29: sourced people catalog, literary life chapters, portraits,
 local ComfyUI workbench, portable publication, and restricted-layer removal.
+Modified 2026-12-14: Shang and Zhou chronology, sourced archaeological and
+historical site markers, pre-Qing biographies, primary texts and relationships.
 Original upstream notices are retained. Data/image/model exceptions are described
 in THIRD_PARTY_NOTICES.md; no blanket GPL claim is made over third-party material.
 Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory Technology Co., Ltd. All Rights Reserved.
