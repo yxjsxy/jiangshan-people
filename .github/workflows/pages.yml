@@ -1,0 +1,45 @@
+name: Publish Jiangshan People reader
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jiangshan-people-pages
+  cancel-in-progress: false
+
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test published records, map licensing and timeline
+        run: |
+          python3 -m unittest discover -s tests -v
+          node tests/test_timeline.cjs
+      - name: Export only the read-only site
+        run: python3 scripts/build_pages.py "$RUNNER_TEMP/reader"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/reader
+
+  deploy:
+    needs: reader
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish reader
+        id: publish
+        uses: actions/deploy-pages@v4
