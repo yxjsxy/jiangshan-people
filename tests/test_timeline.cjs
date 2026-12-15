@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
 const build = require(path.join(root,'js/people_timeline.js'));
 const data = require(path.join(root,'data/people/people.json'));
-const {at, byId} = build(data);
+const {at, byId, readingsAt} = build(data);
 assert.equal(byId.size, data.people.length);
 const atlas = data.people.filter(p => p.atlas);
 const entries = atlas.flatMap(p => p.atlas.entries);
@@ -14,7 +14,16 @@ assert.equal(entries.length, 999);
 assert.equal(entries.filter(e => e.references?.length).length, 555);
 assert.equal(data.people.filter(p => p.personal_name).length, 232);
 assert.equal(data.people.filter(p => p.date_status==='reference').length, 219);
+const checkedDates = data.people.filter(p => p.date_status==='pinned_reference');
+assert.ok(checkedDates.length >= 111);
+for (const p of checkedDates) {
+  assert.equal(p.supplement.wikipedia.kind,'人物');
+  assert.ok(p.supplement.wikipedia.revision && p.date_note && (p.birth || p.death),p.name);
+  if (p.birth) assert.equal(p.filter_start,p.birth,p.name);
+  if (p.death) assert.equal(p.filter_end,p.death,p.name);
+}
 const allYears = new Map();
+const anchors = new Map();
 for(let y=-1600; y<=2027; y++) {
   const rows = at(y);
   const ids = new Set(rows.map(r=>r.p.id));
@@ -22,11 +31,26 @@ for(let y=-1600; y<=2027; y++) {
   if (y === 0) {assert.equal(rows.length, 0); continue;}
   if (y < -403) assert.ok(ids.size >= 2, 'only one early reading entry for '+y);
   allYears.set(y, ids);
+  for (const {p,moment} of rows) {
+    if (!moment || moment.kind === 'date') continue;
+    assert.ok(moment.section, p.name+' has an unlinked entry for '+y);
+    const mask = moment.section.replace(/-\d+$/, '');
+    const dest = {
+      '#life-chapter': p.life_story?.chapters, '#life-work': p.life_story?.works,
+      '#reading-event': p.events, '#poem': p.poems, '#connection': p.connections,
+      '#atlas-event': p.atlas?.entries, '#chronicle-year': p.period_events
+    }[mask];
+    assert.ok(dest, p.name+' '+moment.section);
+    if (mask === '#chronicle-year') assert.ok(dest.some(e=>e.year===y));
+    else assert.equal(dest[Number(moment.section.split('-').at(-1))].year,y,p.name+' '+moment.section);
+    anchors.set(mask, (anchors.get(mask)||0) + 1);
+  }
   for (const e of data.era_registry) if(e.from<=y && y<=e.to) {
     assert.ok(rows.some(r=>r.p.id===e.person_id && r.reigns.some(span=>span.era===e.era)), e.era);
   }
 }
 assert.equal(allYears.size, 3627);
+console.log(JSON.stringify({anchors:Object.fromEntries(anchors)}));
 assert.deepEqual(at(1.5), []);
 assert.deepEqual(at(-1601), []);
 assert.deepEqual(at(2028), []);
@@ -119,6 +143,15 @@ for (const id of ['shi_qiang','shi_you']) {
 includes(-841, '周厉王','召穆公');
 includes(-770, '周平王');
 includes(-697, '祭仲','雍姬','郑昭公','郑厉公');
+includes(14,'汉孺子婴');
+includes(25,'汉孺子婴','更始帝');
+assert.ok(!at(26).some(r=>r.p.name==='汉孺子婴'));
+assert.equal(at(1402).find(r=>r.p.name==='建文帝').p.death,null);
+includes(676,'上官婉儿');
+for (const [year,name] of [[913,'朱温'],[943,'石敬瑭']]) {
+  assert.ok(at(year).find(row=>row.p.name===name)?.inheritedEra);
+  assert.ok(!readingsAt(year).names.some(row=>row.p.name===name));
+}
 includes(-594, '子反','华元');
 includes(-579, '郤至','子反','华元');
 includes(-575, '郤至','楚共王','晋厉公');
@@ -130,6 +163,13 @@ includes(-404, '周威烈王');
 includes(-403, '周威烈王','魏文侯');
 includes(-283, '廉颇');
 includes(-99, '苏武');
+includes(-123, '卫青');
+includes(212,'刘璋','张郃');
+includes(1276,'张世杰');
+assert.equal(at(-123,'卫青')[0].p.birth, null);
+assert.equal(at(209,'周瑜')[0].moment.kind, 'estimated');
+assert.equal(at(196,'郭嘉')[0].moment.kind, 'estimated');
+assert.ok(!readingsAt(196).names.some(row => row.p.name === '郭嘉'));
 includes(-110, '司马迁');
 includes(100, '班昭','班超');
 includes(200, '蔡琰','张仲景','华佗');
@@ -150,6 +190,35 @@ assert.equal(at(208,'定风波')[0].p.name,'苏轼');
 assert.equal(at(1082)[0].p.name,'苏轼');
 assert.equal(at(1082,'诸葛亮')[0].p.name,'诸葛亮');
 assert.equal(at(1082,'未找到这个名字').length,0);
+assert.equal(at(1082,'小屯村')[0].p.name, '妇好');
+assert.equal(at(208,'辛评一家')[0].p.name, '审配');
+assert.equal(at(208,'子长')[0].p.name, '司马迁');
+const alliance = byId.get('zhugeliang').life_story.chapters.findIndex(c=>c.year===208 && c.title.includes('出使'));
+assert.ok(alliance>=0);
+assert.equal(at(208).find(r=>r.p.name==='诸葛亮').moment.section, '#life-chapter-'+alliance);
+assert.ok(!at(208).find(r=>r.p.name==='诸葛亮').moment.text.includes('舌战'));
+function assertReading(year, id, title) {
+  const p = byId.get(id);
+  const index = p.life_story.works.findIndex(w => w.title === title && w.year === year);
+  assert.notEqual(index, -1, title);
+  assert.equal(at(year,p.name)[0].moment.section, '#life-work-' + index, title);
+}
+assertReading(1075, 'sushi', '江城子·乙卯正月二十日夜记梦');
+assertReading(1082, 'sushi', '定风波·莫听穿林打叶声');
+assertReading(756, 'dufu', '月夜');
+assertReading(757, 'dufu', '春望');
+assertReading(1134, 'liqingzhao', '打马图序');
+assert.deepEqual(readingsAt(208).names.map(r=>r.p.name), ['周瑜','孙权','刘备','曹操','黄盖']);
+assert.deepEqual(readingsAt(0), {dated:false, names:[]});
+assert.equal(readingsAt(-1250).dated, false, 'A Shang period is not an exact year');
+assert.ok(readingsAt(-1250).names.some(r=>r.p.name==='妇好'));
+assert.ok(Object.keys(data.chronicle_picks).length >= 32);
+for (const [year, ids] of Object.entries(data.chronicle_picks)) {
+  const {names, dated} = readingsAt(Number(year));
+  assert.ok(dated && names.length <= 5);
+  assert.deepEqual(names.slice(0,ids.length).map(r=>r.p.id),ids,year);
+  assert.ok(names.every(r=>r.moment && !['date','period','estimated'].includes(r.moment.kind)),year);
+}
 assert.equal(byId.get('simaqian').atlas.entries.find(e=>e.year===-110).place,'河洛之间');
 assert.equal(byId.get('wangben').birth,null);
 assert.equal(byId.get('wangben').death,null);
@@ -163,6 +232,115 @@ console.log(JSON.stringify({years:allYears.size, regimes:data.era_registry.lengt
 // catalog alone does not guarantee a usable map chronicle.
 const fs = require('node:fs');
 const vm = require('node:vm');
+// Exercise the real chapter renderer for every life, including biographies
+// without a portrait and texts whose original chapter numbers have moved.
+const reader = {window:{}};
+vm.runInNewContext(fs.readFileSync(path.join(root,'js/map_data.js'),'utf8'),reader);
+vm.runInNewContext(fs.readFileSync(path.join(root,'js/people_life_story.js'),'utf8'),reader);
+const linkText = reader.window.JiangshanLifeStory.prose;
+const byName = new Map(data.people.map(p=>[p.name,p]));
+assert.deepEqual(byName.get('汉孺子婴').roles,['皇太子','定安公']);
+assert.equal(byName.get('苏轼').faction,'北宋');
+assert.equal(byName.get('李清照').faction,'两宋之际');
+assert.equal(byName.get('关羽').faction,'东汉末');
+assert.ok(at(1082,'定安公').some(r=>r.p.name==='汉孺子婴'));
+assert.ok(at(1082,'復為之未必及此').some(r=>r.p.name==='苏轼'));
+for (const p of scoped.filter(p=>p.supplement)) {
+  assert.ok(!['参考纪年','资料导读'].includes(p.faction) && p.faction,p.name);
+  assert.ok(p.roles.length && !p.roles.some(s=>!s || ['其他','纪年人物'].includes(s)),p.name);
+}
+const volumeLabel = reader.window.JiangshanLifeStory.volumeLabel;
+const zhao = byName.get('赵括').sources.map(volumeLabel);
+assert.ok(zhao.includes('史記 卷81') && zhao.includes('史記 卷73'));
+assert.ok(byName.get('杜甫').sources.map(volumeLabel).includes('舊唐書 卷190下'));
+assert.ok(byName.get('苏轼').sources.map(volumeLabel).includes('子瞻墓誌銘'));
+assert.equal(volumeLabel(byName.get('妇好').sources[0]),'');
+// These names either refer to a different person, or only look like a name.
+// Exercise actual prose, not just the editorial allow list.
+for (const [author, homonym, target=homonym] of [
+  ['汉成帝','一行'], ['赵充国','李广'], ['张鲁','张衡'], ['虞翻','刘基'], ['明孝宗','李广'], ['黄巢','李克'],
+  ['司马迁','李广'], ['汉武帝','李广'], // 李广利
+  ['颜杲卿','一行'], ['唐代宗','一行'], ['唐武宗','张先'],
+  ['长孙无忌','敬宗','唐敬宗'], ['司马昭','文帝','曹丕'],
+  ['王贲','一行'], ['陈子昂','文宗','唐文宗'], ['韩愈','何进'], ['上官婉儿','何进'], ['安禄山','张先'], ['张骞','一行'], ['马致远','一行']
+]) {
+  const p = byName.get(author), life = p.life_story;
+  const text = [life.intro,...life.chapters.map(c=>c.text),life.legacy,p.supplement.text,
+    ...life.appraisals.map(v=>v.text),...life.works.map(w=>w.context),life.culture].join('\n');
+  assert.ok(text.includes(homonym), author);
+  assert.ok(!linkText(p)(text).includes('data-related="'+byName.get(target).id+'"'), author);
+}
+const once = linkText(byName.get('李淳风'));
+assert.equal(once('《一行传》'),'《一行传》');
+assert.match(once('一位法号一行的僧人'),/data-related="yixing"/);
+assert.equal(once('一行 < &'), '一行 &lt; &amp;');
+assert.match(linkText(byName.get('颜杲卿'))('李光弼收复常山'),/data-related="li_guangbi"/);
+const son = linkText(byName.get('唐肃宗'))('广平王李俶');
+assert.ok(son.includes('data-related="'+byName.get('唐代宗').id+'"'));
+assert.equal(son.split('data-related=').length,2);
+for (const person of data.people.filter(p=>p.life_story)) {
+  const {chapters,works,appraisals} = person.life_story;
+  const prose = linkText(person);
+  const beginning = prose(person.life_story.intro);
+  const html = reader.window.JiangshanLifeStory(person,()=> '',prose);
+  const workYears = [...html.matchAll(/data-year="(-?\d+)" class="work-year"/g)].map(m=>Number(m[1]));
+  assert.deepEqual(workYears,works.filter(w=>Number.isInteger(w.year)).map(w=>w.year),person.name);
+  const links = [...(beginning+html).matchAll(/data-related="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(links.length, new Set(links).size, person.name);
+  for (const id of links) assert.ok(byId.has(id) && id!==person.id, person.name);
+  if (person.name==='孟尝君') assert.ok(links.includes(byName.get('王安石').id));
+  if (person.name==='苏轼') assert.ok(links.includes(byName.get('周瑜').id));
+  if (person.name==='忽必烈') assert.ok(links.includes(byName.get('马可·波罗').id));
+  const labels = [...html.matchAll(/ id="(life-[^"]+)"/g)].map(m=>m[1]);
+  assert.equal(labels.length, new Set(labels).size, person.name);
+  const outline = reader.window.JiangshanLifeStory.outline(person.life_story);
+  if (outline) {
+    const targetIds = [...outline.matchAll(/data-section="#([^"]+)"/g)].map(m=>m[1]);
+    assert.deepEqual(targetIds, labels.filter(id=>/^life-(?:chapter|work)-/.test(id)), person.name);
+    assert.equal(targetIds.length, chapters.length + works.length);
+  }
+  if (works.length >= 2 || chapters.length >= 6) assert.ok(outline,person.name);
+  if (works.length === 0 && chapters.length < 6) assert.equal(outline,'');
+  assert.ok(labels.includes('life-impact'));
+  if (person.supplement) {
+    assert.ok(labels.includes('life-voices') && appraisals.length, person.name);
+    if (person.life_story.fragmentary) {
+      assert.ok(html.includes('史料能告诉我们的事') && html.includes('后人笔下'));
+      assert.ok(!html.includes('历史贡献与影响'));
+    } else assert.ok(html.includes('历史贡献与影响') && html.includes('历史评价'));
+    const excerpts = appraisals.filter(v=>v.passage);
+    assert.equal((html.match(/<details class="life-passage">/g)||[]).length, excerpts.length);
+    assert.equal((html.match(/编者句读/g)||[]).length, excerpts.filter(v=>v.reading).length);
+    for (const v of appraisals) {
+      assert.ok(html.includes(v.locator),person.name);
+      if (v.passage) {
+        assert.ok(html.includes('<mark>'+v.locator+'</mark>'), person.name);
+        const text = html.replace(/<\/?mark>/g,'').replaceAll('&quot;', '"')
+          .replaceAll('&#39;', "'").replaceAll('&amp;', '&');
+        assert.ok(text.includes(v.reading || v.passage), person.name);
+      }
+    }
+  }
+  chapters.forEach((c,i)=>assert.ok(labels.includes('life-chapter-'+i),person.name));
+  works.forEach((w,i)=>{
+    const pos = labels.indexOf('life-work-'+i);
+    assert.ok(pos > labels.indexOf('life-chapter-'+(w.after_chapter-1)),w.title);
+    assert.ok(pos < labels.indexOf(w.after_chapter < chapters.length ?
+      'life-chapter-'+w.after_chapter : 'life-impact'),w.title);
+  });
+  if (person.name==='白居易') assert.ok(html.includes('data-lng="115.99"'));
+  if (person.name==='张飞') assert.ok(html.includes('data-lng="106.58"'));
+  if (person.name==='孙权') {
+    assert.ok(html.includes('今鄂州一带') && html.includes('地图看建业'));
+    assert.ok(!html.includes('今武汉一带'));
+  }
+  if (person.name==='张献忠') assert.ok(html.includes('今武汉一带'));
+  if (person.name==='孔子') assert.ok(html.includes('地图看曲阜'));
+  if (person.name==='刘裕') assert.ok(html.includes('地图看京口'));
+  if (person.name==='宋文帝') assert.ok(html.includes('地图看建康'));
+  if (person.name==='曹操') assert.ok(html.includes('地图看许县'));
+  assert.ok(!/data-l(?:ng|at)="(?:undefined|NaN)"/.test(html));
+}
 const sandbox = vm.createContext({window: {addEventListener() {}}, URLSearchParams,
   location: {search: '', origin: 'https://example.org', pathname: '/jiangshan-people/'},
   setTimeout, clearTimeout});

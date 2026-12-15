@@ -27,9 +27,20 @@
 .life-chapter-head h4{font:600 22px/1.6 var(--serif-stack);margin:0 0 12px;text-wrap:balance}
 .life-chapters>li>p{margin:10px 0 16px}.life-map-actions{display:flex;flex-wrap:wrap;gap:8px}
 .life-map-actions button{font-size:12px!important}.life-map-actions:empty{display:none}
+.life-map-actions .person-map-year {flex:0 0 100%}
+#reading-location {pointer-events:none}
+#reading-location circle {fill:#fffbf0;stroke:#9f3724;stroke-width:2}
+#reading-location circle+circle {fill:#9f3724;stroke:none}
+#reading-location text {fill:#7f2014;stroke:#fff9e9;stroke-width:4px;stroke-linejoin:round;paint-order:stroke fill;font:700 14px var(--serif-stack)}
 .life-work{border-left:1px solid #995340;padding:10px 0 10px 18px;margin:24px 0 0}
 .life-work h5{font:600 21px/1.6 var(--serif-stack);margin:0 0 10px}
 .life-work blockquote{font:19px/1.9 var(--serif-stack);margin:10px 0 16px;color:#623e2c}
+#people-pane .life-work .work-year {
+  display:inline-block;color:#843c2a;background:none;border:0;
+  border-bottom:1px solid #ba9382;border-radius:0;line-height:1.5;
+  font-size:13px;font-weight:600;margin-right:4px;padding:5px 0;min-height:30px;
+}
+#people-pane .life-work .work-year:hover {border-color:currentColor}
 .life-work>p{margin:12px 0}.life-work>a{display:inline-block;font-size:13px;padding-block:6px;margin-right:12px}.life-full-work{margin:14px 0;font-size:13px}
 .life-full-work summary{cursor:pointer;min-height:32px;line-height:2}.life-original{white-space:pre-line;font:16px/2 var(--serif-stack);margin:14px 0;overflow-wrap:anywhere}
 .life-aftermath{padding-bottom:8px}.life-aftermath h3{margin-top:28px}.life-aftermath p{margin-top:10px}
@@ -109,9 +120,9 @@
 .person-sources h4 {font-size:15px}
 #people-pane .person-actions button {font-size:13px}
 @media (min-width:0px) {
-  .people-mode #map-search-box:not(:focus-within):not(.is-expanded):has(.search-results-list.is-hidden):has(input:placeholder-shown) {width:36px}
-  .people-mode #map-search-box:not(:focus-within):not(.is-expanded):has(.search-results-list.is-hidden):has(input:placeholder-shown) .search-input-wrap {position:relative;height:34px;justify-content:center}
-  .people-mode #map-search-box:not(:focus-within):not(.is-expanded):has(.search-results-list.is-hidden):has(input:placeholder-shown) input {position:absolute;inset:0;cursor:pointer;opacity:0}
+  #workspace-body #map-search-box:not(:focus-within):not(.is-expanded):has(.search-results-list.is-hidden):has(input:placeholder-shown) {width:36px}
+  #workspace-body #map-search-box:not(:focus-within):not(.is-expanded):has(.search-results-list.is-hidden):has(input:placeholder-shown) .search-input-wrap {position:relative;height:34px;justify-content:center}
+  #workspace-body #map-search-box:not(:focus-within):not(.is-expanded):has(.search-results-list.is-hidden):has(input:placeholder-shown) input {position:absolute;inset:0;cursor:pointer;opacity:0}
 }
 @media(max-width:900px) {
   #workspace-body.people-mode {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,42%) minmax(0,1fr)}
@@ -169,7 +180,14 @@
 /* Relationships are part of a biography, not a second sidebar. */
 #people-pane #previous-person {border:none;background:none;padding:3px 5px;font-size:13px;color:#863324;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #people-pane #previous-person:hover {text-decoration:underline;text-underline-offset:4px}
-#people-pane .detail-heading #people-back {flex:none}
+#people-pane .detail-heading #people-back {flex:none;margin-right:7px}
+#people-pane .detail-heading #life-to-top {
+  margin-right:auto;min-width:0;color:#873728;font:600 14px var(--serif-stack);
+  padding:5px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border:none;background:none;cursor:pointer
+}
+#people-pane .detail-heading #life-to-top:hover {text-decoration:underline;text-underline-offset:3px}
+#people-pane .detail-heading [hidden] {display:none}
 .person-connections ol {margin:0;padding:0;list-style:none}
 .person-connections li {padding:9px 0 15px;border-block-start:1px solid #d5cbbb}
 .person-connections p {margin:4px 0;font:15px/1.9 var(--serif-stack)}
@@ -197,4 +215,180 @@
     min-height:32px;
     padding-inline:10px;
   }
+}
+
+/* Two volumes share the old title line. The ink line marks the open one. */
+#act-people {color:#873728; gap:5px; display:inline-flex; align-items:center}
+#act-people svg {width:14px;height:14px;flex:none}
+.reader-views {display:flex;align-items:center;gap:15px;white-space:nowrap;flex:none}
+.reader-views h2,
+#people-pane .reader-views button,
+#chronicle-pane .reader-views button {
+  font:600 18px/1.4 var(--serif-stack); color:var(--text-main);
+  padding:0;border:none;background:none;border-radius:0;min-height:36px;display:flex;align-items:center
+}
+.reader-views h2 {position:relative}
+.reader-views h2::after {content:"";position:absolute;inset:auto 0 -10px;height:2px;background:#963d2c}
+#people-pane .reader-views button,#chronicle-pane .reader-views button {
+  cursor:pointer;color:#766453;font-weight:500
+}
+#people-pane .reader-views button:hover,#chronicle-pane .reader-views button:hover {color:#893122}
+#chronicle-pane .chronicle-heading {position:sticky;top:0;z-index:6;padding:7px 18px 5px;
+  background:var(--bg-parchment);margin:0 -20px;flex:none;flex-wrap:wrap;row-gap:4px}
+#chronicle-pane .reader-views h2::after {bottom:-3px}
+#chronicle-pane .chronicle-heading .people-count {margin-left:auto;margin-right:0}
+#chronicle-pane:has(.chronicle-heading) {padding-top:0;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#a69680 var(--bg-parchment);scroll-padding-top:94px}
+#chronicle-pane .reader-views h2:focus:not(:focus-visible),
+#people-pane .reader-views h2:focus:not(:focus-visible) {outline:none}
+#chronicle-pane :is(.reader-views button,.peer-links button,.ev-yr):focus-visible {
+  outline:2px solid #873728;outline-offset:3px
+}
+#chronicle-pane.is-polity-mode :is(#chronicle-peers,#chronicle-year),#chronicle-peers[hidden] {display:none}
+#chronicle-year {border-block:1px solid #d5cbbb;padding:6px 0}
+#chronicle-year:not([hidden]) {display:flex;gap:6px;align-items:baseline;justify-content:space-between}
+#chronicle-year .chronicle-era {font:600 15px/1.6 var(--serif-stack)}
+#chronicle-year .this-year {flex:none;cursor:pointer;background:none;border:none;color:#85331e;padding:5px 0;font:14px/1.7 var(--serif-stack)}
+#chronicle-year .this-year:hover {text-decoration:underline;text-underline-offset:4px}
+.peer-links {display:flex;gap:0 12px;align-items:baseline;font:14px/1.5 var(--serif-stack);
+  flex:1 0 100%;max-width:100%;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
+.peer-links > * {flex:none}
+.peer-links span {color:#665445;font-size:12px}
+.peer-links button {font:inherit;color:#8b3222;cursor:pointer;min-height:30px;padding:0;border:0;background:none}
+.peer-links button:hover {text-decoration:underline;text-underline-offset:3px}
+#milestone-list .ev-yr[role=button] {align-self:start}
+#workspace-body:has(.chronicle-heading):not(.people-mode) #chronicle-pane > * {flex-shrink:0}
+#workspace-body:has(.chronicle-heading):not(.people-mode) #chronicle-pane .dynasty-banner {position:static}
+@media(min-width:901px) {
+  #workspace-body:has(.chronicle-heading):not(.is-pane-collapsed) {grid-template-columns:minmax(0,1fr) clamp(350px,31vw,480px)}
+}
+@media(max-width:900px) {
+  #workspace-body:not(.is-mobile-chronicle-open) :is(.chronicle-heading,#chronicle-year) {display:none}
+  #workspace-body.is-mobile-chronicle-open:has(.chronicle-heading) {grid-template-rows:minmax(0,42%) minmax(0,1fr)}
+  #chronicle-pane .chronicle-heading {margin:0 -14px;padding:4px 14px 2px}
+  #chronicle-pane .peer-links {column-gap:10px}
+  .reader-views h2::after {bottom:-6px}
+  .reader-views {gap:12px}
+  #act-people {gap:3px}
+  #act-people svg {width:12px;height:12px}
+  #chronicle-pane .peer-links button {min-height:34px}
+  #workspace-body.is-mobile-chronicle-open #chronicle-pane #act-mobile-chronicle {white-space:nowrap}
+}
+@media(max-width:374px), (min-width:901px) and (max-width:1160px) {
+  #people-pane .people-heading:not(.detail-heading) {padding-inline:10px;gap:2px}
+  .reader-views {gap:10px}
+  .reader-views h2, #people-pane .reader-views button, #chronicle-pane .reader-views button {font-size:16px}
+  .people-count {font-size:11px}
+}
+@media(max-width:355px) {
+  #people-pane .people-heading:not(.detail-heading) {padding-inline:7px}
+  .reader-views {gap:8px}
+  #act-people svg {display:none}
+  .people-count {margin-left:2px}
+}
+
+/* Inline editorial notes borrow the typography of the biography. */
+.person-article .reading-supplement {margin:16px 0 22px;line-height:1.85}
+.person-article .reading-supplement h3 {margin:0 0 6px;font:600 18px/1.6 var(--serif-stack)}
+.reading-supplement>p {margin:0 0 8px;font-size:15px}
+.reading-facts {display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 6px;font-size:13px}
+.reading-facts div {display:flex;gap:7px;align-items:baseline}
+.reading-facts dt {color:#6a5542;flex:none}
+.reading-facts dd {margin:0;overflow-wrap:anywhere}
+.reading-evidence {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 15px;font-size:12px;line-height:1.75}
+.reading-evidence details[open] {flex:0 0 100%}
+.reading-evidence summary {cursor:pointer;color:#675342;padding:4px 0}
+.reading-evidence details p {margin:5px 0;color:#5d554c}
+.extra-events {margin-top:14px;border-top:1px solid var(--line, #c7b79a)}
+.extra-events summary {color:#803d29;font-size:14px;cursor:pointer;padding:10px 0}
+.person-article :is([id^="reading-event-"],[id^="atlas-event-"],[id^="connection-"],[id^="life-chapter-"]) {
+  scroll-margin-top:10px;
+}
+.person-article :is([id^="reading-event-"],[id^="atlas-event-"],[id^="connection-"]):focus {
+  background:rgba(145,89,51,.065);
+}
+@media(max-width:350px) {
+  .control-strip:has(#act-people) {gap:1px}
+  .control-strip #act-people {padding-inline:3px}
+  .control-strip:has(#act-people) .action-btn {padding-inline:4px}
+}
+
+/* The narrative comes first. Secondary sources and reception follow it. */
+.person-article a.source-inline {display:inline-block;font-size:12px;line-height:2;padding-inline:2px}
+.person-article .life-title {font:600 23px/1.55 var(--serif-stack);margin:18px 0 0;text-wrap:wrap}
+.person-article .life-title span {display:inline-block;max-width:100%;text-wrap:balance}
+.person-article .life-intro {font:16px/1.88 var(--serif-stack);margin:9px 0 16px}
+.person-article:has(.life-story) .reading-moment {font:13px/1.7 var(--serif-stack);margin:12px 0}
+.reading-moment:empty {display:none}
+#people-pane .reading-moment button.moment-link {
+  font:inherit;text-align:start;color:#793524;background:none;border:0;
+  padding:3px 0;line-height:1.7;cursor:pointer;min-height:32px;
+}
+#people-pane .reading-moment .moment-link:hover {text-decoration:underline;text-underline-offset:3px}
+.moment-link svg {width:14px;height:14px;vertical-align:middle}
+.person-article .life-chapters>li {scroll-margin-top:12px}
+.person-article .life-chapters {margin-top:20px}
+.life-chapters>li>p,.life-aftermath p,.life-reception p,.life-voices p {font:16px/1.95 var(--serif-stack)}
+.life-chapter-head h4 {font-size:21px;margin-bottom:8px}
+.life-time>span {padding-right:10px;margin-right:10px;border-right:1px solid #b3a48f;color:#923a2c}
+.life-voices>section {border-left:2px solid #b9a589;padding-left:14px;margin:14px 0 22px}
+.life-voices h4 {font:600 16px/1.7 var(--serif-stack);margin:0;color:#6d3528}
+.life-voices p {margin:6px 0 8px}
+.life-voices a {font-size:13px}
+.life-passage {margin:3px 0 5px}
+.life-passage summary {width:fit-content;cursor:pointer;color:#6d3528;font-size:14px;line-height:2.5}
+.life-passage blockquote {margin:0 0 12px;padding:12px 15px;font:16px/1.95 var(--serif-stack);color:#433429;background:#90632d0c;border-block:1px solid #9164333d;overflow-wrap:anywhere}
+.life-passage mark {background:#eed6a2;color:#56291b}
+@media (pointer:coarse) {.life-passage summary {line-height:3.15}}
+#people-pane .person-article button.inline-person {display:inline;min-height:0;min-width:0;padding:0;background:none;border:0;border-radius:0;color:#8c3426;text-decoration:underline;text-decoration-color:#c99785;text-underline-offset:.23em;font:inherit}
+#people-pane .person-article button.inline-person:hover {text-decoration-color:currentColor}
+#people-pane .detail-chronicle {font:600 16px var(--serif-stack);color:#833725;white-space:nowrap;padding:2px 5px;background:none;border:0}
+#people-pane .detail-chronicle:hover {text-decoration:underline;text-underline-offset:5px}
+#people-pane #person-route {font-size:14px;color:#843c2a;margin-bottom:12px}
+#people-pane .reading-nav {column-gap:12px}
+#people-pane .reading-nav button {font-size:13px;min-height:36px}
+#people-pane .person-article:has(.life-story) {scroll-padding-top:39px}
+#people-pane .person-article:has(.life-story)>.reading-nav,
+#people-pane .person-article>.life-bar {position:sticky;top:0;z-index:3}
+#people-pane .person-article:has(.life-story) .reading-nav {
+  background:var(--bg-parchment);
+  display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;column-gap:0;
+  margin-inline:-6px;padding:0 2px;
+}
+#people-pane .person-article:has(.life-story) .reading-nav button {
+  flex:1 0 auto;max-width:64px;text-align:center;white-space:nowrap;
+  border-radius:0;padding-inline:2px;
+}
+#people-pane .reading-nav button[aria-current] {font-weight:700;box-shadow:inset 0 -2px 0 currentColor}
+#people-pane .reading-nav button:focus-visible {outline-offset:-2px}
+.person-title .dating-note {font-size:13px;line-height:1.6;color:#654f3a;margin:8px 0;max-width:26em}
+.person-title .dating-note summary {color:#843c2a;cursor:pointer}
+.person-title .dating-note p {font-size:13px;line-height:1.8}
+#people-pane #open-outline {min-width:28px;max-width:36px}
+#open-outline svg {display:block;margin:auto}
+#people-pane #open-outline[aria-expanded="true"] {background:#e7dbc8}
+#life-outline {
+  position:absolute;top:100%;left:-6px;right:-6px;z-index:1;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  background:var(--bg-parchment);border-bottom:1px solid #b9a589;
+  box-shadow:0 10px 14px -10px #48342270;
+}
+#life-outline ol {margin:0;padding:0 8px 6px;list-style:none}
+#life-outline li {padding:3px 0}
+#life-outline li+li {border-top:1px solid #d5cbbb}
+#people-pane #life-outline button {
+  display:flex;border-radius:0;align-items:baseline;gap:10px;
+  font:600 15px/1.5 var(--serif-stack);text-align:left;
+  background:none;color:#493c30;border:0;width:100%;min-height:36px;padding:7px 6px;
+}
+#people-pane #life-outline button span {color:#9b4536;font:13px/1.5 var(--serif-stack);font-variant-numeric:tabular-nums}
+#people-pane #life-outline button.outline-poem {font-weight:400;font-size:14px;padding-left:22px;color:#813828}
+#people-pane #life-outline button:is(:hover,:focus-visible,[aria-current]) {background:#eadecc;outline-offset:-2px}
+#people-pane #life-outline button[aria-current] {box-shadow:inset 2px 0 #923a2c}
+#people-pane .person-article:has(.life-story) :is(.life-story,.life-work,#life-impact,#life-voices,#reading-supplement,.person-reigns,#reading-connections,#reading-atlas,#reading-sources) {scroll-margin-top:12px}
+@media(max-width:600px){
+  .person-article .life-title {font-size:21px;margin-top:11px}
+  .life-chapter-head h4 {font-size:19px}
+  .person-article .life-intro {margin:8px 0 10px}
+  #people-pane .reading-nav {margin-top:12px}
 }

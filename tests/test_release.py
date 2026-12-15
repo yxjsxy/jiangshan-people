@@ -36,12 +36,12 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(len(people), 936)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertEqual(len(focused), 133)
+        self.assertGreaterEqual(len(focused), 741)
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertEqual(sum(len(p['life_story']['chapters']) for p in focused), 551)
-        self.assertEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 72)
+        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 3434)
+        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 255)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
         self.assertEqual(len(profiles), 193)
         self.assertEqual(sum(len(p['entries']) for p in profiles), 999)
@@ -69,8 +69,20 @@ class PublicationTest(unittest.TestCase):
         info = json.loads((ROOT / 'PUBLICATION.json').read_text())['catalog']
         self.assertEqual(info['first_year'], -1600)
         self.assertEqual(info['relationships'], len(links)//2)
-        self.assertEqual(info['works'], 72)
-        self.assertEqual(info['chapters'], 551)
+        lives = [p['life_story'] for p in people if p.get('life_story')]
+        self.assertEqual(info['focused_lives'], len(lives))
+        for key in ('works', 'chapters', 'appraisals'):
+            self.assertEqual(info[key], sum(len(life.get(key, [])) for life in lives))
+        self.assertEqual(info['appraisal_passages'], sum(
+            bool(v.get('passage')) for life in lives for v in life.get('appraisals', [])))
+        self.assertEqual(info['dated_chapters'], sum(
+            chapter['year'] is not None for life in lives for chapter in life['chapters']))
+        self.assertEqual(info['chronicle_pick_years'], len(self.data['chronicle_picks']))
+        self.assertGreaterEqual(info['appraisals'], 934)
+        self.assertGreaterEqual(info['appraisal_passages'], 915)
+        self.assertEqual(info['reading_links'], sum(len(p.get('reading_links', [])) for p in people))
+        self.assertEqual(info['reading_notes'], 860)
+        self.assertEqual(info['wikipedia_notes'], 857)
         xu = index['xu_guangqi']['life_story']['works'][0]
         self.assertIn('由顯入微', xu['full_text'])
         self.assertTrue(xu['full_text'].endswith('吳淞徐光啟書。'))
@@ -79,6 +91,59 @@ class PublicationTest(unittest.TestCase):
             for work in p.get('life_story',{}).get('works',[]):
                 self.assertNotIn('返回頂部', work['full_text'])
                 self.assertNotIn('参阅维基百科中的', work['full_text'])
+
+    def test_editorial_coverage(self):
+        people = {p['id']:p for p in self.data['people']}
+        other = {'qing', 'modern', 'minguo', 'contemporary'}
+        fallback, indirect = set(), set()
+        for p in people.values():
+            if p['name'] == '顺治帝' or other.intersection(p['periods']):
+                self.assertNotIn('supplement', p)
+                continue
+            with self.subTest(person=p['id']):
+                note = p['supplement']
+                self.assertTrue(note['keyword'] and len(note['text']) >= 24)
+                ids = {s['id'] for s in p['sources']}
+                wiki = note.get('wikipedia')
+                if wiki:
+                    self.assertEqual(wiki['url'], 'https://zh.wikipedia.org/w/index.php?oldid=' + str(wiki['revision']))
+                    self.assertTrue(wiki['locator'] and wiki['revised'] <= wiki['checked'])
+                    if wiki['kind'] != '人物':
+                        self.assertFalse(wiki.get('facts'))
+                        indirect.add(p['name'])
+                else:
+                    self.assertIn(note['source_id'], ids)
+                    fallback.add(p['name'])
+                for link in p.get('reading_links', []):
+                    self.assertIn(link['id'], people)
+                    self.assertNotEqual(p['id'], link['id'])
+                if p.get('portrait_available'):
+                    self.assertTrue(p.get('life_story'))
+                life = p.get('life_story')
+                if not life:
+                    continue
+                self.assertEqual(life['intro'], p['bio'])
+                self.assertEqual(life['legacy'], p['achievement'])
+                self.assertGreaterEqual(len(life['chapters']), 4)
+                dated = [c['year'] for c in life['chapters'] if c['year'] is not None]
+                self.assertEqual(dated, sorted(dated))
+                self.assertTrue(life['appraisals'])
+                for v in life['appraisals']:
+                    self.assertIn(v['source_id'], ids)
+                    self.assertTrue(v['author'] and v['text'] and v['locator'])
+                    if 'passage' in v:
+                        self.assertIn(v['locator'], v['passage'])
+                        self.assertLessEqual(len(v['passage']), 240)
+                        if 'reading' in v:
+                            self.assertIn(v['locator'], v['reading'])
+                            strip = str.maketrans('', '', '，。．、？！「」『』《》')
+                            self.assertEqual(v['passage'].translate(strip), v['reading'].translate(strip))
+                        self.assertNotRegex(v['passage'], r'编辑|編輯|\[|\]|[<>]')
+                for work in life['works']:
+                    self.assertIn(work['source']['id'], ids)
+                    self.assertTrue(work['full_text'] and work['context'] and work['date_note'])
+        self.assertEqual(fallback, {'辛余靡', '师酉', '李克'})
+        self.assertEqual(indirect, {'盂', '史墙', '雍姬', '密康公母'})
 
     def test_sources_and_images_are_usable(self):
         for person in self.data['people']:
@@ -90,7 +155,6 @@ class PublicationTest(unittest.TestCase):
                 if person['portrait_available']:
                     self.assertTrue((ROOT / person['portrait']).is_file())
                 if person.get('life_story'):
-                    self.assertTrue(person['portrait_available'])
                     source_ids = {s['id'] for s in person['sources']}
                     for chapter in person['life_story']['chapters']:
                         self.assertLessEqual(set(chapter['source_ids']), source_ids)

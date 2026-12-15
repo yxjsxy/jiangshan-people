@@ -1,7 +1,7 @@
 /* Jiangshan People edition, modified 2026-11-29; upstream credits and licenses: NOTICE. */
 /* Sourced historical catalog; extends the original atlas without replacing its map. */
-import './people_life_story.js?v=0e1776ae7d';
-import './people_timeline.js?v=52617a3530';
+import './people_life_story.js?v=a8f8bdbb84';
+import './people_timeline.js?v=af97530610';
 
 (() => {
 'use strict';
@@ -15,7 +15,10 @@ let app, pane, timeline, people, selected = null, job = null;
 // Track the exact reading position, including expanded notes and the map year.
 const trail = [];
 let query = '', searching = false, savedScroll = 0, fromArticle = false, opener;
+let chronicle, chronicleOrigin = null, listYear = null;
 const icons = {
+  contents:'<path d="M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3"/>',
+  switch:'<path d="M3 8h17l-4-4M21 16H4l4 4"/>',
   search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
   back:'<path d="m10 5-7 7 7 7M3 12h18"/>',
   close:'<path d="M5 5l14 14M5 19 19 5"/>',
@@ -25,17 +28,30 @@ function icon(key) {
   return `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[key]}</svg>`;
 }
 const closeButton = `<button class="people-close icon-only" title="收起人物志，查看历史事件" aria-label="收起人物志">${icon('close')}</button>`;
+function readerSwitch(history) {
+  const item = (label, active, target) => active ?
+    `<h2 tabindex="-1" aria-current="page">${label}</h2>` :
+    `<button type="button" class="reader-switch" aria-controls="${target}">${label}</button>`;
+  return `<div class="reader-views" role="group" aria-label="右栏视图">
+    ${item('同时期人物',!history,'people-pane')}${item('史志',history,'chronicle-pane')}</div>`;
+}
 function timespan(p) {
   if (p.witness_period && p.birth == null && p.death == null) return p.witness_period.label;
-  if (p.date_basis === '单年纪事') return '纪事 ' + year(p.filter_start);
-  if (p.profile_level === 'sourced_reference_card' && p.birth == null && p.reign_spans?.length)
-    return '纪年 ' + year(p.filter_start) + '—' + year(p.filter_end === 0 ? -1 : p.filter_end);
+  const range = (a,b) => a === b ? year(a) + ' 年' : year(a) + '—' + year(b);
+  if (p.profile_level === 'sourced_reference_card' && p.birth == null && p.death == null && p.reign_spans?.length)
+    return '纪年 ' + range(p.filter_start,p.filter_end === 0 ? -1 : p.filter_end);
   if (p.birth == null && p.death == null) {
-    return p.filter_start != null && p.filter_end != null ?
-      `${p.date_basis === '纪事区间'?'约活动':'活动'} ${year(p.filter_start)}—${year(p.filter_end === 0 ? -1 : p.filter_end)}` : '生卒待考';
+    // A single attested year (e.g. 黄盖 at Red Cliffs) is not a lifespan.
+    const dates = [...(p.life_story?.chapters || []), ...p.events]
+      .filter(c => !c.context && !c.estimated && Number.isInteger(c.year)).map(c => c.year);
+    if (dates.length) return '纪事 ' + range(Math.min(...dates),Math.max(...dates));
+    if (p.filter_start != null && p.filter_end != null)
+      return '约活动于 ' + range(p.filter_start,p.filter_end === 0 ? -1 : p.filter_end);
+    return '生卒待考';
   }
-  return (p.approximate_dates && p.birth != null ? '约' : '') +
-    (p.birth == null ? '?' : year(p.birth)) + '—' + (p.death == null ? '?' : year(p.death));
+  if (p.birth == null) return '卒于 ' + year(p.death) + ' 年';
+  if (p.death == null) return (p.approximate_dates?'约':'') + '生于 ' + year(p.birth) + ' 年';
+  return (p.approximate_dates ? '约' : '') + range(p.birth,p.death) + (p.disputed_dates ? '（一说）' : '');
 }
 function identity(p) {
   return p.name + (p.personal_name && p.personal_name !== p.name ? ' · ' + p.personal_name : '');
@@ -54,21 +70,25 @@ function sourceLink(p, ids=p.source_ids) {
   const shown = new Set();
   return p.sources.filter(s => ids.includes(s.id) && !shown.has(s.url) && shown.add(s.url)).map(s => {
     const work = s.title.split('·')[0].trim();
-    const book = s.id.startsWith('history_') ? shortNames[work] || (work.length > 8 ? '考据' : work) : '补证';
-    const label = labels[s.id] || book;
+    const book = s.id.startsWith('history_') || s.id.startsWith('book_') ? shortNames[work] || (work.length > 8 ? '考据' : work) : '补证';
+    const label = window.JiangshanLifeStory.volumeLabel(s) || labels[s.id] || book;
     const title = [s.title,s.locator].filter(Boolean).join(' · ');
     return `<a class="source-inline" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(title)}" aria-label="${esc(title)}">[${esc(label)}]</a>`;
   }).join(' ');
 }
 function momentLabel(moment) {
-  return {context:'关联',period:'时代背景',estimated:'推定',connection:'交集'}[moment.kind] || '本年';
+  return {context:'关联',period:'时代背景',estimated:'推定',connection:'交集',date:'纪年',journey:'行迹'}[moment.kind] || '本年';
 }
-function row({p, moment, reigns}) {
+function eraNotice(p) {
+  return '沿用纪年 · ' + p.name + '已于' + year(p.death) + '年去世';
+}
+function row({p, moment, reigns, inheritedEra}) {
   const era = reigns.map(r => (r.estimated?'推定 ':'') + r.era + app._toChineseEraNum(app.year-r.from+r.base) + '年').join('、');
   const thumb = p.portrait_available ? `<img src="${esc(p.portrait)}" alt="${esc(portraitAlt(p))}" loading="lazy">` : '';
-  const intro = (moment?.kind === 'period' ? p.bio : moment?.text) || (era && p.profile_level==='sourced_reference_card' ? '' : p.bio);
-  const regnal = p.reign_spans?.length && !era && !moment && p.profile_level==='sourced_reference_card';
-  const caption = regnal ? '纪年 ' + p.reign_spans.map(r=>r.era).join('、') : intro;
+  const intro = (moment?.kind === 'period' ? p.bio : moment?.text) ||
+    (p.profile_level==='sourced_reference_card' && !p.supplement && era ? '' : p.bio);
+  const regnal = !p.supplement && p.reign_spans?.length && !era && !moment && p.profile_level==='sourced_reference_card';
+  const caption = inheritedEra ? eraNotice(p) : regnal ? '纪年 ' + p.reign_spans.map(r=>r.era).join('、') : intro;
   return `<button class="person-entry" data-person="${esc(p.id)}">${thumb}
     <span class="entry-text"><span class="entry-top"><strong>${esc(identity(p))}</strong><small>${esc(era || timespan(p))}</small></span>
     ${caption ? `<span class="entry-intro${moment && moment.kind!=='period'?' in-year':''}">${moment && moment.kind!=='period'?'<b>'+momentLabel(moment)+'</b> ':''}${esc(caption)}</span>` : ''}</span>${icon('next')}</button>`;
@@ -96,23 +116,27 @@ function results() {
   const summary = query.trim() ? '跨时期 · ' + rows.length + ' 人' : formatReaderYear(app.year) + ' · ' + rows.length + ' 人';
   pane.querySelector('.people-count').textContent = summary;
   const container = pane.querySelector('.people-results');
-  const empty = query.trim() ? '未找到这个名字，可以试试本名或别号。' :
+  const empty = query.trim() ? '没有找到匹配的条目。可以换用别名、作品或史料中的短语。' :
     '这一年暂无可确定的人物。可沿时间轴换一年，或点放大镜跨时期查找。';
   container.innerHTML = periodNote() + (rows.map(row).join('') || `<p class="people-empty">${empty}</p>`) +
     `<footer class="people-foot">${app.year < -841 ? '按时期收录，不代表同年在世。' : rows.some(r=>r.p.witness_period) ? '含按史事背景归组的人物，点开可查依据。' : '按生卒、纪年或可考活动列出。'}${PUBLIC_MODE?'<a href="PUBLIC_ABOUT.html" target="_blank" rel="noopener">版本与来源</a>':''}</footer>`;
   container.scrollTop = 0;
 }
 function list(restore=false) {
+  clearReadingPin();
   selected = null;
+  listYear = app.year;
+  chronicleOrigin = null;
   trail.length = 0;
   app._scheduleUrlSync();
   pane.innerHTML = `<header class="people-heading">
-    <h2>同时期人物</h2><span class="people-count" role="status"></span>
+    ${readerSwitch(false)}<span class="people-count" role="status"></span>
     <button class="icon-only" id="people-find" title="跨时期查找人物" aria-label="跨时期查找人物" aria-expanded="${searching}">${icon('search')}</button>
     ${closeButton}</header>
-    ${searching?`<div class="people-lookup"><input type="search" id="people-search" value="${esc(query)}" placeholder="跨时期查姓名、别号、年号或作品" aria-label="跨时期查姓名、别号、年号或作品" autocomplete="off"><button id="end-lookup">取消</button></div>`:''}
+    ${searching?`<div class="people-lookup"><input type="search" id="people-search" value="${esc(query)}" placeholder="查姓名、年号、作品或史料关键词" aria-label="跨时期查姓名、别号、年号、作品或史料" autocomplete="off"><button id="end-lookup">取消</button></div>`:''}
     <div class="people-results"></div>`;
   const find = pane.querySelector('#people-find');
+  pane.querySelector('.reader-switch').onclick = () => switchReader(false);
   function exitLookup() {
     query = ''; searching = false; list(); pane.querySelector('#people-find').focus();
   }
@@ -163,8 +187,11 @@ function references(refs) {
 }
 function related(p, e) {
   // Only link another entry when its full name occurs in the text. Never infer a meeting.
+  // The chronicle mentions the late Tang general 李克用. 李克 was a minister
+  // of Wei over a millennium earlier and has no known dates to filter on.
+  const text = e.text.replaceAll('李克用',' ');
   return people.filter(other => other.id !== p.id && other.name.length > 1 &&
-    e.text.includes(other.name) && (!other.birth || other.birth <= e.year) && (!other.death || other.death >= e.year))
+    text.includes(other.name) && (!other.birth || other.birth <= e.year) && (!other.death || other.death >= e.year))
     .map(other => `<button class="crosslink" data-related="${esc(other.id)}">${esc(other.name)}</button>`).join('');
 }
 function yearButton(e) {
@@ -177,18 +204,43 @@ function yearButton(e) {
 }
 function atlasTimeline(p) {
   if (!p.atlas) return '';
-  const items = p.atlas.entries.map(e => {
+  const items = p.atlas.entries.map((e,i) => {
     const links = related(p,e);
-    return `<li data-atlas-year="${e.year}"><div>${yearButton(e)}<small>${e.kind==='J'?'行迹':'关联史事'}</small></div>
+    return `<li id="atlas-event-${i}" data-atlas-year="${e.year}"><div>${yearButton(e)}<small>${e.kind==='J'?'行迹':'关联史事'}</small></div>
       <p>${esc(e.text)}</p>${links?`<div class="crosslinks">另见 ${links}</div>`:''}
       ${e.references?.length?`<details class="entry-sources"><summary>查阅出处</summary>${references(e.references)}</details>`:`<a class="source-inline" href="${esc(e.record)}" target="_blank" rel="noopener">查看上游记录</a>`}</li>`;
   }).join('');
   return `<section class="atlas-reading" id="reading-atlas"><h3>行迹与史事</h3>
     <p class="person-date-note">据江山时序整理。关联史事标注事件地点，人物未必亲临。年与地名可在地图上查看。</p>
+    ${p.route_available ? '<button id="person-route" title="在地图上按年浏览行迹与关联史事">地图年谱</button>' : ''}
     <ol>${items}</ol></section>`;
 }
 
-function timelineMarkup(p){const items=[...p.events.map(e=>({sort:e.year??9999,html:`<li>${eventControl(e)}<span>${esc(e.text)} ${sourceLink(p,e.source_ids)}</span></li>`})),...(p.poems||[]).map(c=>({sort:c.year??c.anchor_year??9999,html:`<li class="poem-card"><span class="poem-kind">诗作名片 · ${c.year==null?'作年未定':year(c.year)+'年（通行系年）'}</span><h4>${esc(c.title)}</h4><blockquote>${esc(c.quote)}</blockquote><p>${esc(c.context)}</p><small>${esc(c.date_note)}</small><p><a href="${esc(c.source.url)}" target="_blank" rel="noopener">读作品原文 ↗</a>${c.year!=null?` · <button data-year="${c.year}">定位此年</button>`:''}</p></li>`}))];return items.sort((a,b)=>a.sort-b.sort).map(x=>x.html).join('')}
+// The index is always the original record number, even after date sorting.
+function eventRows(p) {
+  return p.events.map((e,i)=>({year:e.year,
+    html:`<li id="reading-event-${i}">${eventControl(e)}<span>${esc(e.text)} ${sourceLink(p,e.source_ids)}</span></li>`}));
+}
+function byYear(a,b) {return (a.year ?? 9999) - (b.year ?? 9999);}
+function extraEvents(p) {
+  // A dated timeline entry can have more precise dating than a multi-year
+  // narrative. Keep its own source without assigning a date to the latter.
+  const covered = new Set([...p.life_story.chapters,...p.life_story.works].map(c=>c.year));
+  const rows = eventRows(p).filter(e=>e.year && !covered.has(e.year)).sort(byYear);
+  if (!rows.length) return '';
+  return `<details class="extra-events"><summary>补充纪事 · ${rows.length} 条</summary>
+    <ul class="person-events">${rows.map(r=>r.html).join('')}</ul></details>`;
+}
+function timelineMarkup(p) {
+  const poems = (p.poems || []).map((c,i)=>({year:c.year ?? c.anchor_year,
+    html:`<li class="poem-card" id="poem-${i}">
+      <span class="poem-kind">诗作名片 · ${c.year==null?'作年未定':year(c.year)+'年（通行系年）'}</span>
+      <h4>${esc(c.title)}</h4><blockquote>${esc(c.quote)}</blockquote>
+      <p>${esc(c.context)}</p><small>${esc(c.date_note)}</small>
+      <p><a href="${esc(c.source.url)}" target="_blank" rel="noopener">读作品原文 ↗</a>
+      ${c.year!=null?` · <button data-year="${c.year}">定位此年</button>`:''}</p></li>`}));
+  return eventRows(p).concat(poems).sort(byYear).map(r=>r.html).join('');
+}
 function reignMarkup(p){return p.reign_spans?.length?`<section class="person-reigns"><h3>王年与纪年范围</h3><p>按地图纪年表展示，生卒年另列。</p><ul>${p.reign_spans.map(e=>`<li><button data-year="${e.from}">${year(e.from)}—${year(e.to === 0 ? -1 : e.to)}年</button> ${esc(e.track)} · ${esc(e.era)}（起算${e.base}年${e.estimated?'，推定':''}）</li>`).join('')}</ul></section>`:''}
 function eventControl(e){
  if(e.year==null)return '<span class="person-event-date">未系于确年</span>';
@@ -213,12 +265,12 @@ function kingSequence(p) {
 function connections(p) {
   if (!p.connections?.length) return '';
   return `<section id="reading-connections" class="person-connections" aria-label="人物关系">
-    <h3>人物关系</h3><ol>${p.connections.map(link => {
+    <h3>人物关系</h3><ol>${p.connections.map((link,i) => {
       const target = timeline.byId.get(link.id);
       const sources = link.source_ids.map(id => p.sources.find(s => s.id === id)).map(s =>
         `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)} · ${esc(s.locator)}">${esc(s.title)} ↗</a>`).join(' ');
       const jump = link.year == null ? '' : ` data-shared="${link.year}"`;
-      return `<li><div class="connection-header">
+      return `<li id="connection-${i}"><div class="connection-header">
         <button class="crosslink" data-related="${esc(target.id)}"${jump} aria-label="阅读${esc(target.name)}的人物志">${esc(target.name)}${icon('next')}</button>
         <span>${esc(link.kind)}</span>${link.year != null ? yearButton({...link,year_label:(link.year < -841 ? '约' : '') + year(link.year)}) : ''}
         </div><p>${esc(link.text)}</p><small>${sources}</small></li>`;
@@ -259,7 +311,128 @@ function previousPerson() {
     button.focus({preventScroll:true});
   }
 }
+function supplement(p, prose, lead) {
+  const note = p.supplement;
+  if (!note) return '';
+  const wiki = note.wikipedia;
+  const label = lead ? '生平纪略' : '史料补记';
+  const factRows = Object.entries(wiki?.facts || {}).map(([label,value]) =>
+    `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
+  const source = wiki || p.sources.find(s => s.id === note.source_id);
+  const url = esc(source.url);
+  const locator = wiki?.locator || note.keyword;
+  const finding = locator === note.keyword ? locator : locator + ' / ' + note.keyword;
+  const kind = wiki && wiki.kind !== '人物' ? wiki.kind + ' · ' : '';
+  const more = wiki ? `<p>参考中文维基百科贡献者编写的${esc(kind)}《${esc(wiki.title)}》，按条目线索与本页资料整理。百科属于二手参考。</p>
+      <p><a href="${url}" target="_blank" rel="noopener">修订版 ${wiki.revision}</a>（${esc(wiki.revised)}）
+      · <a href="https://zh.wikipedia.org/w/index.php?title=${encodeURIComponent(wiki.title)}&amp;action=history" target="_blank" rel="noopener">作者与版本历史</a>
+      · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>` : '';
+  return `<section id="reading-supplement" class="reading-supplement" aria-label="${label}">
+    <h3>${label}</h3>
+    <p>${prose(note.text)}</p>
+    ${factRows ? '<dl class="reading-facts">' + factRows + '</dl>' : ''}
+    <div class="reading-evidence">
+      <a href="${url}" target="_blank" rel="noopener" title="打开核对过的版本">${wiki ? '维基百科 · ' : ''}${esc(source.title)} ↗</a>
+      <details><summary>考据线索</summary>
+        <p>页内查找「${esc(finding)}」。${wiki ? '读取于 ' + esc(wiki.checked) + '。' : ''}</p>
+        ${more}</details>
+    </div>${p.life_story ? extraEvents(p) : ''}</section>`;
+}
+// Keep the two halves of a headline together where there is room to do so.
+function lifeHeading(title) {
+  return title.split(/(?<=[，。！？])/u).map(part=>`<span>${esc(part)}</span>`).join('');
+}
+function momentMarkup(moment) {
+  if (!moment) return '';
+  const when = formatReaderYear(app.year) + (moment.kind==='life'?'':' · '+momentLabel(moment));
+  const text = `<b>${when}</b>　${esc(moment.text)}`;
+  const label = moment.section==='#chronicle-year' ? '在史志中读这一年' :
+    {context:'查看关联史事，人物未必亲临',journey:'查看这一段行迹',connection:'查看这条人物关系'}[moment.kind] || '跳至这段经历或作品';
+  return moment.section
+    ? `<button class="moment-link" data-section="${moment.section}" title="${label}">${text} ${icon('next')}</button>`
+    : text;
+}
+function bindOutline(article, nav) {
+  const toggle = nav.querySelector('#open-outline');
+  if (!toggle) return;
+  const picker = article.querySelector('#life-outline');
+  const bar = nav.parentElement;
+  function close() {
+    picker.hidden = true;
+    toggle.setAttribute('aria-expanded','false');
+  }
+  toggle.onclick = () => {
+    if (!picker.hidden) return close();
+    // Pin the bar before opening. The article can be much shorter than
+    // the window, especially with the map above it on a phone.
+    const top = article.getBoundingClientRect().top;
+    article.scrollTop += Math.max(0, nav.getBoundingClientRect().top - top);
+    picker.style.maxHeight = Math.max(80, article.clientHeight - nav.offsetHeight - 10) + 'px';
+    picker.hidden = false;
+    toggle.setAttribute('aria-expanded','true');
+    const target = picker.querySelector('[aria-current]') || picker.querySelector('button');
+    picker.scrollTop = Math.max(0, target.offsetTop - 36);
+    target.focus({preventScroll:true});
+  };
+  bar.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || picker.hidden) return;
+    e.stopPropagation();
+    e.preventDefault();
+    close();
+    toggle.focus({preventScroll:true});
+  });
+  bar.addEventListener('focusout', e => {
+    if (e.relatedTarget && !bar.contains(e.relatedTarget)) close();
+  });
+  article.addEventListener('pointerdown', e => {
+    if (!picker.hidden && !bar.contains(e.target)) close();
+  });
+  bar.addEventListener('click', e => {
+    if (e.target.closest('[data-section]')) close();
+  });
+}
+// Locate a chapter without replacing the book with a map information card.
+// The marker belongs to this reader alone and follows pan and zoom. It is
+// deliberately independent of the historical event pins for the chosen year.
+let releasePin;
+function clearReadingPin() {
+  releasePin?.();
+  releasePin = null;
+}
+function showReadingPin(button) {
+  const rig = document.getElementById('camera-rig');
+  const svg = rig?.ownerSVGElement;
+  if (!svg) return;
+  if (app.activeMilestone) app.closeMilestoneBalloon();
+  const [x,y] = app.projector.toScreen(Number(button.dataset.lng), Number(button.dataset.lat));
+  const node = document.createElementNS(svg.namespaceURI, 'g');
+  node.id = 'reading-location';
+  node.setAttribute('aria-hidden','true');
+  node.innerHTML = '<circle r="8"/><circle r="3.5"/><text y="-14" text-anchor="middle"></text>';
+  node.lastElementChild.textContent = button.textContent.replace(/^地图看/,'')+' · 示意';
+  rig.append(node);
+  function scale() {
+    const view = svg.viewBox.baseVal;
+    if (!svg.clientWidth || !svg.clientHeight) return;
+    const units = Math.max(view.width / svg.clientWidth, view.height / svg.clientHeight);
+    node.setAttribute('transform',`translate(${x} ${y}) scale(${units})`);
+  }
+  scale();
+  const resize = new ResizeObserver(scale);
+  resize.observe(svg);
+  const zoom = new MutationObserver(scale);
+  zoom.observe(svg, {attributes:true,attributeFilter:['viewBox']});
+  svg.addEventListener('click',clearReadingPin,{once:true});
+  releasePin = () => {
+    svg.removeEventListener('click',clearReadingPin);
+    resize.disconnect();
+    zoom.disconnect();
+    node.remove();
+    button.closest('.life-map-actions')?.querySelector('.person-map-year')?.remove();
+  };
+}
 function detail(p, focus=false) {
+  clearReadingPin();
   app.stopAutoplay();
   selected = p;
   app._scheduleUrlSync();
@@ -268,63 +441,139 @@ function detail(p, focus=false) {
     `<details class="early-note period-note"><summary>为什么列在这个时期 · ${esc(period.label)}</summary>
       <p>${esc(p.date_note)} ${sourceLink(p,period.source_ids)}</p>
       <p>${year(period.start)}—${year(period.end)}年供查找与对读，不能据此推断生卒年。</p></details>` :
-    p.date_basis && !p.reign_spans?.length ? `<p class="person-date-note">${esc(p.date_note)}</p>` : '';
-  const story = p.life_story ? window.JiangshanLifeStory(p,sourceLink) : '';
-  const curated = p.profile_level === 'curated_biography';
-  const biography = p.profile_level === 'sourced_reference_card' ? '来源导读' :
+    p.date_basis && !p.reign_spans?.length && !p.supplement ? `<p class="person-date-note">${esc(p.date_note)}</p>` : '';
+  const prose = window.JiangshanLifeStory.prose(p);
+  const lead = p.life_story ? prose(p.life_story.intro) : '';
+  const story = p.life_story ? window.JiangshanLifeStory(p,sourceLink,prose) : '';
+  const outline = window.JiangshanLifeStory.outline(p.life_story);
+  const datedWiki = p.date_status === 'pinned_reference' && p.supplement?.wikipedia;
+  const dateReference = datedWiki ? ` <a href="${esc(datedWiki.url)}" target="_blank" rel="noopener">核对所引版本 ↗</a>` : '';
+  const dateLine = (p.disputed_dates || datedWiki) && p.date_note ?
+    `<details class="dating-note"><summary>${esc(timespan(p))}</summary><p>${esc(p.date_note)}${dateReference}</p></details>` :
+    `<p>${esc(timespan(p))}</p>`;
+  const compact = !story && p.supplement && p.supplement.text === p.bio;
+  const curated = p.profile_level === 'curated_biography' || (!story && p.supplement && p.events.length);
+  const noteLabel = compact ? '生平纪略' : '史料补记';
+  const fragmentary = p.life_story?.fragmentary;
+  const biography = fragmentary ? '史料侧写' : story ? '人物传记' : p.profile_level === 'sourced_reference_card' ? '来源导读' :
     curated ? '编辑简传' : '江山时序导读';
   const member = timeline.at(app.year).find(item => item.p.id === p.id);
-  const highlight = member?.moment;
+  const highlight = member?.inheritedEra ? {kind:'date',text:eraNotice(p)} : member?.moment;
   const heading = `<header class="people-heading detail-heading">
-    <button id="people-back">${icon('back')}同时期人物</button>
+    <button id="people-back">${icon('back')}${chronicleOrigin ? '返回史志' : '同时期人物'}</button>
     ${trail.length?`<button id="previous-person" title="返回上一条人物记录">返回${esc(trail.at(-1).p.name)}</button>`:''}
-    <span class="people-count">${formatReaderYear(app.year)}</span>${closeButton}</header>`;
+    <span class="people-count">${formatReaderYear(app.year)}</span>
+    <button type="button" id="life-to-top" hidden title="回到篇首" aria-label="回到${esc(p.name)}的篇首">${esc(p.name)} <span aria-hidden="true">↑</span></button>
+    ${!chronicleOrigin ? '<button type="button" class="detail-chronicle" title="切换到本年史志">史志</button>' : ''}${closeButton}</header>`;
   const intro = `<div class="person-summary"><div class="person-title"><h2 tabindex="-1">${esc(p.name)}</h2>
-    <p>${esc(timespan(p))}</p><p>${esc([p.faction,...p.roles.filter(r=>r!=='其他')].filter(r=>r && r!=='参考纪年').join(' · '))}</p>
+    ${dateLine}<p>${esc([p.faction,...p.roles].filter(r=>r && !['其他','参考纪年','资料导读'].includes(r)).join(' · '))}</p>
     ${p.personal_name && p.name!==p.personal_name?`<p>本名 <a href="${esc(p.name_source)}" target="_blank" rel="noopener">${esc(p.personal_name)}</a></p>`:''}</div>
     <figure class="person-image ${p.portrait_available?'':'portrait-pending'}">
       <img id="person-portrait" ${p.portrait_available?`src="${esc(p.portrait)}"`:'hidden'} alt="${esc(portraitAlt(p))}">
       <figcaption><details><summary>${p.historical_portrait?'图像出处':'艺术想象'}</summary>${portraitCaption(p)}</details></figcaption></figure></div>
-    ${highlight?`<p class="reading-moment"><b>${formatReaderYear(app.year)}${highlight.kind==='life'?'':' · '+momentLabel(highlight)}</b>　${esc(highlight.text)}</p>`:''}
-    <p class="person-bio">${esc(p.bio)} ${sourceLink(p)}</p>
-    ${p.atlas?.bio ? `<details class="synopsis"><summary>另一则小传 · 江山时序</summary><p>${esc(p.atlas.bio)} ${sourceLink(p,['atlas'])}</p></details>`:''}
-    ${p.reading_question ? `<p class="reading-question">${esc(p.reading_question)}</p>`:''}`;
-  const body = story || (curated ? `<h3>生平与作品</h3><ul class="person-events">${timelineMarkup(p)}</ul>
-    <h3>影响与评价</h3><p>${esc(p.achievement)} ${sourceLink(p)}</p>
-    <p><b>编辑解读</b>　${esc(p.spirit)}</p>` : '');
+    <p class="reading-moment">${momentMarkup(highlight)}</p>
+    ${story?`<h3 class="life-title">${lifeHeading(p.life_story.title)}</h3><p class="life-intro">${lead}</p>`:
+      compact?'':`<p class="person-bio">${prose(p.bio)} ${sourceLink(p)}</p>`}`;
+  const other = p.atlas?.bio && p.atlas.bio !== p.bio ? `<details class="synopsis"><summary>对读 · 江山时序小传</summary><p>${esc(p.atlas.bio)} ${sourceLink(p,["atlas"])}</p></details>` : '';
+  const body = story || (curated ? `${p.events.length || p.poems?.length ? `<h3>生平纪事</h3><ul class="person-events">${timelineMarkup(p)}</ul>` : ''}
+    ${p.achievement?`<h3>历史影响</h3><p>${esc(p.achievement)} ${sourceLink(p)}</p>`:''}` : '');
   const sources = `<details id="reading-sources" class="person-sources"><summary>史料与考据说明</summary>
     <p>${biography} · ${esc(p.date_note)}</p>
+    ${p.supplement?.wikipedia?`<p><a href="${esc(p.supplement.wikipedia.url)}" target="_blank" rel="noopener">${noteLabel} · 中文维基百科《${esc(p.supplement.wikipedia.title)}》</a><small>${esc(p.supplement.wikipedia.kind)} · 修订号 ${p.supplement.wikipedia.revision} · 页内查找「${esc(p.supplement.wikipedia.locator)}」</small></p>`:''}
     ${p.further_reading?`<h4>断代讨论</h4>${references(p.further_reading)}`:''}
     ${p.atlas?`<h4>上游著录的传记与卷次</h4>${references(p.atlas.references)}`:''}
     ${p.sources.map(s=>`<section><p><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>
       <small>${esc(s.type)} · ${esc(s.note)}</small><small>核对日期 ${esc(s.checked_on)}
       ${s.cached_text && s.cached_text!==s.url?` · <a href="${esc(s.cached_text)}" target="_blank" rel="noopener">本机原文快照</a>`:''}</small></p>
       ${s.excerpt?`<details class="source-excerpt"><summary>原文节选 · ${esc(s.locator||'本人相关段落')}</summary><blockquote>${esc(s.excerpt)}</blockquote></details>`:''}</section>`).join('')}
-    <p>导读与编辑解读仅供参考。史料中的异说请结合原文考订。</p></details>`;
+    <p>生平据所列资料整理。${story ? "历史评价按署名来源转述。人物处境与作品的联系包含编辑解读，后世创作不可当作亲历。" : "资料有限时只列可查的事迹。"}纪年起讫与生卒分列。</p></details>`;
   pane.innerHTML = heading + `<article class="person-article">${intro}
+    ${outline ? '<div class="life-bar">' : ''}
     <nav class="reading-nav" aria-label="条目目录">
-      ${story?'<button data-section=".life-story">人生篇章</button>':''}
-      ${p.connections?.length?`<button data-section="#reading-connections">人物关系 ${p.connections.length}</button>`:''}
-      ${p.life_story?.works.length?'<button data-section=".life-work">读作品</button>':''}
-      ${p.atlas?`<button data-section="#reading-atlas">行迹与史事 ${p.atlas.entries.length}</button>`:''}
-      ${p.route_available && p.atlas ? '<button id="person-route" title="在地图上按年浏览行迹与关联史事">地图年谱</button>' : ''}
+      ${outline ? `<button id="open-outline" aria-label="章节与作品目录" title="章节与作品目录" aria-controls="life-outline" aria-expanded="false">${icon('contents')}</button>` : ''}
+      ${story?`<button data-section=".life-story">${fragmentary?'侧写':'生平'}</button>`:''}
+      ${(p.life_story?.works.length || (story && p.poems?.length))?'<button data-section=".life-work" title="读作品">作品</button>':''}
+      ${story?`<button data-section="#life-impact">${fragmentary?'存疑':'影响'}</button>`:''}
+      ${p.life_story?.appraisals?.length?`<button data-section="#life-voices">${fragmentary?'后世':'评价'}</button>`:''}
+      ${p.supplement?`<button data-section="#reading-supplement" title="${noteLabel}">${compact?'生平':'补记'}</button>`:''}
       ${p.reign_spans?.length?'<button data-section=".person-reigns">纪年</button>':''}
+      ${p.connections?.length?'<button data-section="#reading-connections" title="人物关系">关系</button>':''}
+      ${p.atlas?'<button data-section="#reading-atlas" title="行迹与地图年谱">行迹</button>':''}
       <button data-section="#reading-sources">史料</button>
     </nav>
-    ${timing}${kingSequence(p)}${reignMarkup(p)}${body}${connections(p)}${atlasTimeline(p)}${sources}
+    ${outline ? `<nav id="life-outline" aria-label="按生平顺序选读" hidden>${outline}</nav></div>` : ''}
+    ${story ? body + supplement(p,prose,false) : supplement(p,prose,compact) + body}
+    ${other}${timing}${kingSequence(p)}${reignMarkup(p)}${connections(p)}${atlasTimeline(p)}${sources}
     <div class="person-actions">
     <a href="${esc(routeUrl(p))}" id="person-share">人物固定链接</a><button id="person-export">保存人物资料</button></div>
     ${portraitTools(p)}</article>`;
   const article = pane.querySelector('.person-article');
   const back = pane.querySelector('#people-back');
-  back.onclick = () => list(true);
+  pane.querySelector('.detail-chronicle')?.addEventListener('click',()=>switchReader(false));
+  back.onclick = () => chronicleOrigin ? backToChronicle() : list(true);
   pane.querySelector('#previous-person')?.addEventListener('click',previousPerson);
   pane.querySelector('.people-close').onclick = () => toggle(false);
-  article.querySelectorAll('[data-section]').forEach(button => button.onclick = () => {
-    const section = (button.dataset.section==='#reading-atlas' && article.querySelector('.reading-now')) ||
-      article.querySelector(button.dataset.section);
+  const nav = article.querySelector('.reading-nav');
+  bindOutline(article, nav);
+  const toTop = pane.querySelector('#life-to-top');
+  const name = article.querySelector('.person-title h2');
+  const yearBadge = pane.querySelector('.people-count');
+  toTop.onclick = () => {
+    article.scrollTop = 0;
+    name.focus({preventScroll:true});
+  };
+  const contents = [...nav.querySelectorAll('[data-section]')].flatMap(button =>
+    [...article.querySelectorAll(button.dataset.section)].map(section => ({button, section})));
+  const outlineItems = [...article.querySelectorAll('#life-outline button')].map(button =>
+    ({button, section:article.querySelector(button.dataset.section)}));
+  if (contents.length > 1) {
+    // Only measure when the reader scrolls. The list of chapters is short, so
+    // reading order stays correct when an illustration or an entire poem opens.
+    let scheduled = false;
+    function markSection() {
+      scheduled = false;
+      const top = article.getBoundingClientRect().top;
+      const pastHeading = name.getBoundingClientRect().bottom <= top;
+      toTop.hidden = !pastHeading;
+      yearBadge.hidden = pastHeading;
+      const line = top + nav.offsetHeight + 28;
+      let current;
+      for (const {button, section} of contents) {
+        const bounds = section.getBoundingClientRect();
+        if (bounds.top <= line && bounds.bottom >= line) current = button;
+      }
+      // A work is nested inside its biographical chapter. Last match wins.
+      let chapter;
+      for (const {button,section} of outlineItems) {
+        const bounds = section.getBoundingClientRect();
+        if (bounds.top <= line && bounds.bottom >= line) chapter = button;
+      }
+      for (const {button} of outlineItems) {
+        if (button === chapter) button.setAttribute('aria-current','location');
+        else button.removeAttribute('aria-current');
+      }
+      for (const {button} of contents) {
+        if (button === current) button.setAttribute('aria-current','location');
+        else button.removeAttribute('aria-current');
+      }
+    }
+    article.addEventListener('scroll', () => {
+      if (!scheduled) requestAnimationFrame(markSection);
+      scheduled = true;
+    },{passive:true});
+  }
+  article.addEventListener('click', e => {
+    const button = e.target.closest('button[data-section]');
+    if (!button) return;
+    if (button.dataset.section === '#chronicle-year') {
+      if (chronicleOrigin?.year === app.year) backToChronicle();
+      else switchReader(false);
+      return;
+    }
+    const section = article.querySelector(button.dataset.section);
     if (!section) return;
-    if (section.tagName === 'DETAILS') section.open = true;
+    const disclosure = section.closest('details');
+    if (disclosure) disclosure.open = true;
     section.tabIndex = -1;
     section.focus({preventScroll:true});
     section.scrollIntoView({block:'start'});
@@ -332,20 +581,26 @@ function detail(p, focus=false) {
   article.querySelectorAll('[data-related]').forEach(b => b.onclick = () => followPerson(p,article,b));
   article.querySelectorAll('[data-year],[data-life-location]').forEach(b => b.onclick = () => {
     app.stopAutoplay();
+    clearReadingPin();
     if (b.dataset.year) {
       articleYear(Number(b.dataset.year));
       pane.querySelector('.people-count').textContent = formatReaderYear(app.year);
       pane.querySelector('#person-share').setAttribute('href', routeUrl(p));
-      pane.querySelector('.reading-moment')?.remove();
+      const row = timeline.at(app.year).find(item => item.p.id === p.id);
+      pane.querySelector('.reading-moment').innerHTML = momentMarkup(row?.inheritedEra ? {kind:'date',text:eraNotice(p)} : row?.moment);
       markYear();
     }
+    if (b.hasAttribute('data-life-location')) showReadingPin(b);
     if (b.dataset.lng) app._panToward(Number(b.dataset.lng), Number(b.dataset.lat));
     article.querySelector('.person-map-year')?.remove();
     const feedback = document.createElement('span');
     feedback.className = 'person-map-year';
     feedback.setAttribute('role', 'status');
-    feedback.textContent = b.dataset.lng ? '地图已定位 · 地点为示意' : '地图已切换到' + formatReaderYear(app.year);
-    b.after(feedback);
+    feedback.textContent = b.dataset.placeLabel ? '已定位 · '+b.dataset.placeLabel+'（示意）' :
+      b.dataset.lng ? '地图已定位 · 地点为示意' : '地图已切换到' + formatReaderYear(app.year);
+    const actions = b.closest('.life-map-actions');
+    if (actions) actions.append(feedback);
+    else b.after(feedback);
   });
   pane.querySelector('#person-route')?.addEventListener('click', async ({currentTarget: button}) => {
     app.stopAutoplay();
@@ -365,11 +620,11 @@ function detail(p, focus=false) {
         throw new Error('Missing map profile');
       const index = p.atlas.entries.findIndex(e => e.year === app.year);
       if (!app.openPersonChronicle(key, index)) throw new Error('No map events');
-      toggle(false);
+      toggle(false, {mapOnly:true});
     } catch {
       if (!button.isConnected) return;
       status.textContent = '地图年谱暂未载入。请检查网络后重试，或点「行迹与史事」继续阅读。';
-      article.querySelector('.reading-nav').after(status);
+      button.after(status);
     } finally {
       button.disabled = false;
       button.textContent = '地图年谱';
@@ -403,13 +658,123 @@ async function poll(id){
 }
 async function cancel(){if(!job)return;await fetch('/api/portraits/'+job.id+'/cancel',{method:'POST'});}
 
-function toggle(open) {
-  document.querySelector('#workspace-body').classList.toggle('people-mode', open);
-  pane.hidden = !open;
+// The atlas owns the historical record: keep its event links, maps, polities,
+// chronology and source citations. Only bridge the year and the reading pane.
+function installChronicle() {
+  chronicle = document.querySelector('#chronicle-pane');
+  const bar = document.createElement('header');
+  bar.className = 'people-heading chronicle-heading';
+  bar.innerHTML = readerSwitch(true) + '<span class="people-count" role="status"></span>';
+  bar.querySelector('.reader-switch').onclick = () => switchReader(true);
+  chronicle.prepend(bar);
+  const summary = document.createElement('section');
+  summary.id = 'chronicle-year';
+  document.querySelector('#dynasty-summary').after(summary);
+  const peers = document.createElement('div');
+  peers.id = 'chronicle-peers';
+  peers.className = 'peer-links';
+  peers.hidden = true;
+  bar.append(peers);
+  peers.onclick = e => {
+    const id = e.target.closest('[data-peer]')?.dataset.peer;
+    const person = timeline?.byId.get(id);
+    if (!person) return;
+    const origin = {year:app.year, scroll:chronicle.scrollTop, id};
+    toggle(true);
+    trail.length = 0;
+    chronicleOrigin = origin;
+    detail(person, true);
+  };
+  // The map also supports keyboard operation. Let Enter on a year follow the
+  // exact same click path, including story and source affordances, as a pointer.
+  const events = document.querySelector('#milestone-list');
+  summary.onclick = e => {
+    if (!e.target.closest('.this-year')) return;
+    const label = events.querySelector('.is-current .ev-yr');
+    if (!label) return;
+    label.focus({preventScroll:true});
+    label.scrollIntoView({block:'center'});
+  };
+  function eventKeys() {
+    for (const item of events.children) {
+      if (item.classList.contains('polity-empty')) continue;
+      const label = item.querySelector('.ev-yr');
+      if (!label || label.hasAttribute('tabindex')) continue;
+      label.tabIndex = 0;
+      label.setAttribute('role','button');
+      label.setAttribute('aria-label', '查看' + label.textContent + ' ' +
+        (label.nextElementSibling?.textContent || '').trim());
+    }
+  }
+  events.addEventListener('keydown', e => {
+    if (!e.target.matches('.ev-yr') || !['Enter',' '].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.target.click();
+  });
+  new MutationObserver(eventKeys).observe(events,{childList:true});
+  eventKeys();
+}
+function syncChronicle() {
+  const d = app.dynasties[app.dynastyIdx];
+  const era = app.formatEraLabel(app.year,d);
+  const count = chronicle.querySelector('.people-count');
+  count.textContent = formatReaderYear(app.year);
+  count.title = era;
+  const peers = chronicle.querySelector('#chronicle-peers');
+  const {names, dated} = timeline?.readingsAt(app.year) || {names:[]};
+  const exact = (d.milestones || []).some(m=>m.year === app.year);
+  const summary = chronicle.querySelector('#chronicle-year');
+  summary.hidden = !names.length && !exact;
+  summary.innerHTML = `<div class="chronicle-era">${esc(era)}</div>
+    ${exact ? '<button type="button" class="this-year">查看本年纪事 ↓</button>' : ''}`;
+  peers.hidden = !names.length;
+  if (peers.hidden) return;
+  // Other lives in the same year, not a claim that everyone took part.
+  const heading = dated ? '本年互读' : '同期人物';
+  peers.innerHTML = `<span>${heading}</span>${names.map(({p,moment}) =>
+      `<button type="button" data-peer="${esc(p.id)}" title="${esc(moment?.text || p.bio)}">${esc(p.name)}</button>`
+    ).join('')}`;
+}
+function backToChronicle() {
+  const prev = chronicleOrigin;
+  articleYear(prev.year);
+  list();
+  toggle(false);
+  const target = [...chronicle.querySelectorAll('[data-peer]')].find(b => b.dataset.peer === prev.id);
+  requestAnimationFrame(() => {
+    if (!pane.hidden) return;
+    chronicle.scrollTop = prev.scroll;
+    target?.focus({preventScroll:true});
+  });
+}
+function switchReader(peopleOpen) {
+  app.stopAutoplay();
+  toggle(peopleOpen);
+  const target = peopleOpen ? pane : chronicle;
+  (target.querySelector('.reader-views h2') || target.querySelector('#people-back'))?.focus({preventScroll:true});
+}
+function toggle(open, {mapOnly=false, initial=false} = {}) {
+  if (!open) clearReadingPin();
+  const host = document.querySelector('#workspace-body');
   const button = document.querySelector('#act-people');
+  const mobile = app._isMobileViewport();
+  if (open && app.mobileChronicleOpen) app.toggleMobileChronicle(false);
+  if (!mapOnly && app.paneCollapsed) app.toggleChroniclePane(false);
+  host.classList.toggle('people-mode', open);
+  pane.hidden = !open;
+  button.innerHTML = (open ? '人物志' : '史志') + icon('switch');
+  button.title = open ? '切换到史志' : '切换到人物志';
   button.setAttribute('aria-pressed', String(open));
-  if (open && !selected && timeline) list();
-  if (!open) button.focus();
+  if (open) {
+    // Keep searches, disclosure state and the exact scroll position when the
+    // reader compares both views without changing the year.
+    if (!selected && timeline && (listYear !== app.year || !pane.querySelector('.people-results'))) list();
+  } else {
+    syncChronicle();
+    if (!mapOnly && mobile && !app.mobileChronicleOpen) app.toggleMobileChronicle(true);
+    if (!initial) button.focus({preventScroll:true});
+  }
   app._scheduleUrlSync();
   window.dispatchEvent(new Event('resize'));
 }
@@ -428,9 +793,14 @@ async function init() {
   const b = document.createElement('button');
   b.id = 'act-people';
   b.className = 'action-btn';
-  b.textContent = '人物志';
+  b.innerHTML = '人物志' + icon('switch');
+  b.title = '切换到史志';
+  b.setAttribute('aria-controls','people-pane chronicle-pane');
   b.setAttribute('aria-pressed', 'true');
+  installChronicle();
+  let userChoseView = false;
   b.onclick = () => {
+    userChoseView = true;
     if (pane.hidden && app.activePerson) {
       const key = app.activePerson.profile?.key;
       const person = key && people?.find(p => p.atlas?.key === key);
@@ -442,11 +812,12 @@ async function init() {
         return;
       }
     }
+    app.stopAutoplay();
     toggle(pane.hidden);
   };
   document.querySelector('.control-strip').prepend(b);
   try {
-    const r = await fetch('data/people/people.json?v=5929b7a5cc');
+    const r = await fetch('data/people/people.json?v=f295ab481f');
     if (!r.ok) throw Error('HTTP ' + r.status);
     const catalog = await r.json();
     people = catalog.people;
@@ -455,6 +826,7 @@ async function init() {
     app._urlStateParams = function(...args) {
       const p = urlParams.apply(this, args);
       if (selected && !pane.hidden) p.set('bio', selected.id);
+      if (pane.hidden && !['event','person','polity','trace'].some(k=>p.has(k))) p.set('view','chronicle');
       return p;
     };
     const jump = app.jumpToYear;
@@ -462,12 +834,16 @@ async function init() {
       const before = this.year;
       const result = jump.apply(this,args);
       if (this.year !== before) {
+        clearReadingPin();
         query = ''; searching = false; savedScroll = 0; opener = null;
         if (!fromArticle) {
           selected = null;
+          chronicleOrigin = null;
+          listYear = null;
           trail.length = 0;
           if (!pane.hidden) list();
         }
+        if (pane.hidden) syncChronicle();
       }
       return result;
     };
@@ -479,8 +855,10 @@ async function init() {
       app.jumpToYear(Math.max(app.minYear, Math.min(y, app.maxYear)));
     }
     const mapLink = ['event','person','polity','trace'].some(key => initialParams.has(key));
-    toggle(!mapLink || !!bio);
-    if (bio) detail(bio);
+    const showPeople = userChoseView ? !pane.hidden :
+      !!bio || (!mapLink && initialParams.get('view') !== 'chronicle');
+    toggle(showPeople, {mapOnly:mapLink && !showPeople, initial:true});
+    if (bio && showPeople) detail(bio);
   } catch (err) {
     pane.innerHTML = `<p role="alert">人物资料加载失败（${esc(err.message)}）。请刷新页面重试。</p>`;
   }
