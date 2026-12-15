@@ -8,7 +8,16 @@
 
 例如读苏轼，可以把黄州的《定风波》放回诗案、贬居、生活重建与此后更远的迁谪之间；读唐寅，可以把科场失意、卖画生涯与桃花坞的文学形象连起来理解。
 
-基于 **[DeanChensj/jiangshan-map](https://github.com/DeanChensj/jiangshan-map)** 扩展，保留原作者署名和 GPL-3.0 代码许可。地图边界为历史示意，不是精确测绘。
+## 与上游「江山时序」的关系
+
+江山人物志由 [DeanChensj 的江山时序（jiangshan-map）](https://github.com/DeanChensj/jiangshan-map) 扩展而来，沿用并改编了上游的交互地图、时间轴及部分历史资料。感谢原作者与项目贡献者。两者各有侧重：
+
+- **[江山时序](https://deanchen.me/jiangshan-map/)** 从地图读历史：看疆域、政区与古今地名怎样变化，沿地点追踪史事和人物行迹。
+- **[江山人物志](https://yxjsxy.github.io/jiangshan-people/)** 从人物读历史：沿生平读作品、原文与出处，在同一时代对照人物关系。地图帮助定位和理解人物所处的时空背景。
+
+例如读苏轼，想看他何时到黄州、沿途经过哪里，可以打开[江山时序的苏轼行迹](https://deanchen.me/jiangshan-map/?person=sushi)；想读他在黄州的生活、作品和出处，可以打开[江山人物志的黄州篇](https://yxjsxy.github.io/jiangshan-people/?year=1082&bio=sushi)。
+
+上游署名、采用版本与代码许可见 [NOTICE](NOTICE)；各类数据与图像的许可见[第三方来源与许可](THIRD_PARTY_NOTICES.md)。地图边界为历史示意，不是精确测绘。
 
 ![公元208年的时间轴、历史地图与同时期人物](docs/screenshots/timeline.jpg)
 
