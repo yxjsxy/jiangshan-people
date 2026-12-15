@@ -1,7 +1,7 @@
 {
   "project": "jiangshan-people",
-  "exported_on": "2026-12-14",
-  "source_commit": "8d67847c35dad8701769490c190b0ea2228485c1",
+  "exported_on": "2026-12-15",
+  "source_commit": "63d81da23f21b68fe814a080a4a4255bc7f41c62",
   "upstream": {
     "repository": "https://github.com/DeanChensj/jiangshan-map",
     "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
@@ -43,9 +43,16 @@
   },
   "catalog": {
     "people": 936,
-    "focused_lives": 133,
-    "chapters": 551,
-    "works": 72,
+    "focused_lives": 741,
+    "chapters": 3434,
+    "works": 255,
+    "appraisals": 934,
+    "appraisal_passages": 915,
+    "dated_chapters": 2224,
+    "chronicle_pick_years": 237,
+    "reading_notes": 860,
+    "wikipedia_notes": 857,
+    "reading_links": 2873,
     "atlas_entries": 999,
     "first_year": -1600,
     "relationships": 424

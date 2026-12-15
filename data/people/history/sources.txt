@@ -23,3 +23,26 @@ zaju|周育德·中国戏曲之美|https://www.nopss.gov.cn/n1/2024/0612/c458483
 wall|国家民委·史墙盘中的青铜史书|https://www.neac.gov.cn/seac/c103391/202308/1167300.shtml|史墙盘
 gui|故宫博物院·师酉簋铭文及释读|https://intl.dpm.org.cn/BronzeBrassandCopper/59518.html|师酉
 yu|中国国家博物馆·“盂”青铜鼎|https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247375.shtml|康王二十三年
+mconquest|哥伦比亚大学·蒙古征战与中亚|https://afe.easia.columbia.edu/mongols/conquests/conquests_2c.htm|mostdevastating
+msuccession|哥伦比亚大学·成吉思汗的继承者与蒙古扩张|https://afe.easia.columbia.edu/mongols/conquests/conquests_2d.htm|systemofsuccession
+tiangong|新华社·《天工开物》与分宜县学|https://www.news.cn/local/20241128/38e99dc7141e444795b710bd5e7e909f/c.html|奉新二宋
+shuge|书格·《天工开物》版本与作者生平|https://www.shuge.org/view/tian_gong_kai_wu/|亳州知州
+canal|联合国教科文组织世界遗产中心·大运河|https://whc.unesco.org/en/list/1443/|Suidynasty
+shiliu|石硕、刘欢《从文成公主形象看中原风水、占卜知识在西藏的传播》· 边疆时空转载|https://www.sohu.com/a/437369286_523177|敦煌藏文写卷
+ot1288|《吐蕃大事纪年》P.T.1288 第 11 至 16 行 · OTDO 古藏文转写|https://otdo.aa-ken.jp/archives?p=Pt_1288|drangs
+ot750|《吐蕃大事纪年》IOL Tib J 750 第 85 行 · OTDO 古藏文转写|https://otdo.aa-ken.jp/archives?p=ITJ_0750|mdad
+dpmwc|故宫博物院 · 文成公主|https://www.dpm.org.cn/lemmas/240045.html|公主柳
+dh156|敦煌研究院 · 莫高窟第156窟|https://www.dha.ac.cn/info/1425/3631.htm|张议潮统军出行图
+dh94|敦煌研究院 · 莫高窟第94窟|https://www.dha.ac.cn/info/1425/3623.htm|张淮深
+yangli|杨焄·《文汇学人》论李清照再嫁之争|https://whb-oss.oss-cn-shanghai.aliyuncs.com/zhuzhan/xueren/20180316/192355.html|张汝舟
+lbty|故宫博物院·李白草书上阳台帖|https://www.dpm.org.cn/collection/handwriting/228280.html|李白草书上阳台帖
+lbxs|徐邦达·李白《上阳台帖》为古伪本（北京大学书法艺术研究所网站）|https://shufa.pku.edu.cn/xwzx/65982sfw1357676.htm|古伪本
+smqx|《做司马迁的知音》· 全国哲学社会科学工作办公室|https://www.nopss.gov.cn/n1/2024/0729/c431454-40287628.html|司马迁生年论战
+lkzh|刘克庄《后村先生大全集·宋经略》（识典古籍）|https://www.shidianguji.com/book/SBCK232/chapter/1j741ugb3p0zh_7340|宋公惠父
+ssfy|苏颂《新仪象法要》卷上（识典古籍）|https://www.shidianguji.com/zh/book/SK1514/chapter/1la1iiiqlm52i|韓公廉
+shanam|释无愠《山菴杂录》卷一（CBETA 汉文大藏经）|https://deerpark.app/cbeta/X1616/1|宋幼主瀛國公也
+mpone|《马可·波罗游记》英译本第一卷及所附遗嘱（Henry Yule 译，Henri Cordier 修订）|https://www.gutenberg.org/files/10636/10636-h/10636-h.htm|RusticianoofPisa
+mptwo|《马可·波罗游记》英译本第二卷扬州、杭州诸章及校注|https://www.gutenberg.org/files/12410/12410-h/12410-h.htm|didgovernthiscity
+mpwill|威尼斯马尔恰纳国家图书馆藏马可·波罗遗嘱，Scrinium 影印本说明|https://www.scrinium.org/en-us/Committenza/Biblioteca-Nazionale-Marciana/il-testamento-di-marco-polo|EgoMarcusPaulo
+scgm|赵东海《石重贵北迁黄龙府史实考》摘要与注释（《宋史研究论丛》2025年第3期）|https://soyj.cbpt.cnki.net/portal/journal/portal/client/paper/674620696b608bea4a24785b7de1297e|未到达黄龙府
+scmzb|《大契丹国故晋王墓志铭并序》录文（如是我文1123 转录，核对所附铭文）|https://www.sina.cn/news/detail/5262651669348577.html|保宁六年六月十八日
