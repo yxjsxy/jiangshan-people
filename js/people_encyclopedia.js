@@ -817,7 +817,7 @@ async function init() {
   };
   document.querySelector('.control-strip').prepend(b);
   try {
-    const r = await fetch('data/people/people.json?v=f295ab481f');
+    const r = await fetch('data/people/people.json?v=5643a37a81');
     if (!r.ok) throw Error('HTTP ' + r.status);
     const catalog = await r.json();
     people = catalog.people;
