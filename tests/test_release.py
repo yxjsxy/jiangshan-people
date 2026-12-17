@@ -256,6 +256,14 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(json.loads(body)['people'], 936)
         self.assertEqual(self.request('/data/people/people.json')[0], 200)
 
+    def test_zoomed_map_keeps_the_terrain_index(self):
+        from scripts.build_pages import included, validate_terrain
+
+        self.assertTrue(included(Path('assets/terrain/index.json')))
+        self.assertFalse(included(Path('assets/terrain/other.json')))
+        self.assertFalse(included(Path('assets/people/generated/index.json')))
+        validate_terrain(ROOT)
+
     def test_full_map_bundle_loads_before_the_application(self):
         html = (ROOT / 'index.html').read_text()
         self.assertLess(html.index('src="js/atlas_snapshots.js'), html.index('id="atlas-app-script"'))
