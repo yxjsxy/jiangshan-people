@@ -59,10 +59,20 @@
         desc.setAttribute('role','status');
         const a = document.createElement('a');
         a.href = site.citation;
-        a.textContent = '出处';
+        a.textContent = site.chronicle ? '遗址资料' : '出处';
+        if (site.citationTitle) a.title = site.citationTitle;
         a.target = '_blank';
         a.rel = 'noopener';
         desc.append(site.modern + ' · ' + site.remark + ' ',a);
+        if (site.chronicle) {
+          const text = document.createElement('a');
+          text.href = site.chronicle;
+          text.title = site.chronicleTitle;
+          text.target = '_blank';
+          text.rel = 'noopener';
+          text.textContent = '史籍';
+          desc.append(' · ', text);
+        }
         box.querySelector('.site-key-place')?.remove();
         box.append(desc);
       };

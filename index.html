@@ -14,14 +14,14 @@
         var i18n = document.createElement('link');
         i18n.rel = 'preload';
         i18n.as = 'script';
-        i18n.href = 'js/i18n_dict.js?v=6bc2115a';
+        i18n.href = 'js/i18n_dict.js?v=23364ee7';
         document.head.appendChild(i18n);
       }
       if (/[?&](?:person|event|journey)=/.test(location.search)) {
         var ps = document.createElement('link');
         ps.rel = 'preload';
         ps.as = 'script';
-        ps.href = 'js/atlas_person.js?v=a5208294';
+        ps.href = 'js/atlas_person.js?v=0e237184';
         document.head.appendChild(ps);
       }
       if (/[?&](?:place|lng|trace|quiz)=/.test(location.search)) {
@@ -49,15 +49,42 @@
     })();
   </script>
   <title>江山人物志 · 历史地图与人物人生</title>
+  <script>
+    // A failed part of a deferred script sequence leaves the atlas incomplete.
+    // Never loop on reload or discard the requested year and biography.
+    (function () {
+      function showStatus() {
+        if (document.getElementById('reader-reload')) return;
+        var message = document.createElement('div');
+        message.id = 'reader-reload';
+        message.setAttribute('role', 'alert');
+        message.textContent = '地图或人物志未能完整载入。请检查网络后重试。';
+        var reload = document.createElement('button');
+        reload.type = 'button';
+        reload.textContent = '重新载入本页';
+        reload.onclick = function () { location.reload(); };
+        message.appendChild(reload);
+        document.body.appendChild(message);
+      }
+      window.addEventListener('error', function (event) {
+        var s = event.target;
+        if (!(s instanceof HTMLScriptElement) || s.parentNode !== document.head ||
+            !(s.getAttribute('src') || '').startsWith('js/') || (!s.defer && s.type !== 'module')) return;
+        if (s.defer) document.documentElement.dataset.atlasIncomplete = '1';
+        if (document.body) showStatus();
+        else document.addEventListener('DOMContentLoaded', showStatus, {once: true});
+      }, true);
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css?v=202c6ad9" />
   <script defer src="js/china_geo_data.js?v=aa50363b"></script>
   <script defer src="js/atlas_boot.js?v=cc9334f7"></script>
-  <script defer src="js/map_data.js?v=fb48da78"></script>
-  <script defer src="js/lore_core.js?v=9f88568e"></script>
-  <script type="module" src="js/people_origins.js?v=cae78404c4"></script>
-  <script type="module" src="js/people_early.js?v=fc7d216ca3"></script>
-  <script defer src="js/atlas_snapshots.js?v=54d65c27b3"></script>
-  <script defer id="atlas-app-script" src="js/app.js?v=93644270" data-v-snapshots="811a3270" data-v-i18n="6bc2115a" data-v-lore="8ad00336" data-v-pinyin="9035bcdf" data-v-hant="2c1b6c8b" data-v-quiz="58cf1453" data-v-quiz-poster="ed70d460" data-v-narrator="d9f546a1" data-v-sources="eb5dac21" data-v-person="a5208294" data-v-genealogy="071dbf71" data-v-feedback="17f36ed6"></script>
+  <script defer src="js/map_data.js?v=0c78de31"></script>
+  <script defer src="js/lore_core.js?v=d272521e"></script>
+  <script type="module" src="js/people_origins.js?v=b85ed42a5c"></script>
+  <script type="module" src="js/people_early.js?v=03776c2cbb"></script>
+  <script defer src="js/atlas_snapshots.js?v=106cbbc496"></script>
+  <script defer id="atlas-app-script" src="js/app.js?v=5f4f6904" data-v-snapshots="41592b53" data-v-i18n="23364ee7" data-v-lore="6ccbf6be" data-v-pinyin="06a31804" data-v-hant="2c1b6c8b" data-v-quiz="58cf1453" data-v-quiz-poster="ed70d460" data-v-narrator="d9f546a1" data-v-sources="eb2b85be" data-v-person="0e237184" data-v-genealogy="071dbf71" data-v-feedback="17f36ed6"></script>
   <script defer src="js/atlas_search.js?v=69a81420"></script>
   <script defer src="js/atlas_api.js?v=dede4e5f"></script>
   <meta name="description" id="meta-description" content="交互式中国历史地图时间轴（约前1600年商代至现代，前403年以前为遗址与古都示意）：浏览18个朝代200+多阶段历史疆域、州郡道省政区、黄河改道水系、历代古城古今地名对照（点地溯源）、天下名关与青史人物行迹，支持现代省界对照、古地名挑战与简繁中英三语。" />
@@ -98,14 +125,17 @@
   <!-- Webfonts must not block rendering or hang sockets where Google Fonts is unreachable (e.g. Mainland China):
        system fonts in css/style.css show first, and js/app.js activates data-font-href after load. -->
   <link data-font-href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <link data-font-href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%20%26%27CDEFHJKMNPQRSTWYabcdefghilmnoprstuvxy%E4%B8%89%E4%B8%9C%E4%B8%AD%E4%BA%94%E4%BA%BA%E4%BB%A3%E5%85%83%E5%85%AD%E5%85%B1%E5%8C%97%E5%8D%81%E5%8D%8E%E5%8D%97%E5%91%A8%E5%92%8C%E5%94%90%E5%95%86%E5%9B%BD%E5%AE%8B%E5%B1%B1%E5%BA%8F%E5%BF%97%E6%88%98%E6%97%A9%E6%97%B6%E6%98%8E%E6%98%A5%E6%99%8B%E6%9C%9D%E6%9C%9F%E6%B0%91%E6%B1%89%E6%B1%9F%E6%B8%85%E7%89%A9%E7%A7%8B%E7%A7%A6%E8%A5%BF%E9%9A%8B&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link data-font-href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%20%26%27CDEFHJKMNPQRSTWYabcdefghilmnoprstuvxy%C2%B7%E4%B8%89%E4%B8%9C%E4%B8%AD%E4%BA%94%E4%BA%BA%E4%BB%A3%E4%BE%AF%E5%85%83%E5%85%AD%E5%85%B1%E5%8C%97%E5%8D%81%E5%8D%8E%E5%8D%97%E5%8D%9A%E5%8F%A4%E5%91%A8%E5%92%8C%E5%94%90%E5%95%86%E5%9B%BD%E5%9D%80%E5%A4%A7%E5%AD%A6%E5%AE%8B%E5%B1%B1%E5%BA%8F%E5%BF%97%E6%88%98%E6%96%87%E6%96%B0%E6%97%B6%E6%98%8E%E6%99%8B%E6%9C%9D%E6%B0%91%E6%B1%89%E6%B1%9F%E6%B8%85%E7%89%A9%E7%94%B0%E7%A7%A6%E8%80%83%E8%A5%BF%E9%81%97%E9%99%A2%E9%9A%8B%E9%A9%AC&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
 
-<link rel="stylesheet" href="css/people.css?v=b0a5ef7464">
-  <link rel="modulepreload" href="js/people_life_story.js?v=a8f8bdbb84" />
-  <link rel="modulepreload" href="js/people_timeline.js?v=af97530610" />
-  <link rel="preload" href="data/people/people.json?v=5643a37a81" as="fetch" crossorigin />
-  <script async type="module" src="js/people_encyclopedia.js?v=2f0ccad512"></script>
+<link rel="stylesheet" href="css/people.css?v=82a2d78c2f">
+  <link rel="modulepreload" href="js/people_life_story.js?v=1598f6f7c1" />
+  <link rel="modulepreload" href="js/people_journey.js?v=17e444580c" />
+  <link rel="modulepreload" href="js/people_year.js?v=eede4692cd" />
+  <link rel="modulepreload" href="js/people_loader.js?v=125c65baf9" />
+  <link rel="modulepreload" href="js/people_timeline.js?v=5b62fbf702" />
+  <link id="people-directory" rel="preload" href="data/people/reader/index.json?v=8762606719" as="fetch" crossorigin />
+  <script async type="module" src="js/people_encyclopedia.js?v=673f85dcd8"></script>
 </head>
 <body>
   <div id="atlas-shell">
@@ -481,7 +511,7 @@
         <ul>
           <li><a href="./?year=-403"><strong>战国历史地图（前403—前221 · Warring States）</strong></a> — 都城：咸阳（秦）· 洛阳（周）· 七雄都城。代表事件：前403年周威烈王命韩、赵、魏为诸侯（三家分晋）；前400年魏文侯任李悝变法、吴起守西河，魏国率先称霸中原；前386年周安王册命田和为齐侯，田氏代齐，七雄形成；前381年吴起奔楚助楚悼王变法强兵，南平百越、北并陈蔡却三晋、西伐秦。</li>
           <li><a href="./?year=-214"><strong>秦历史地图（前221—前202 · Qin）</strong></a> — 都城：咸阳。代表事件：前221年王贲受齐王建降，秦王嬴政统一六国称始皇帝，行郡县、书同文车同轨；前219年秦始皇东巡郡县，登泰山行封禅礼，于琅琊刻石颂秦德；前215年蒙恬北击匈奴收复河套，其后数年连筑长城；前214年秦军开凿灵渠通湘漓，平定岭南置桂林、象、南海三郡。</li>
-          <li><a href="./?year=-100"><strong>西汉历史地图（前202—25 · Western Han）</strong></a> — 都城：长安。代表事件：前202年韩信等垓下十面埋伏灭项羽，汉高祖刘邦称帝，旋都关中；前200年汉高祖亲征匈奴困于白登，汉初遂行和亲之策；前195年汉高祖诛韩信彭越定白马之盟；高祖崩，吕后掌政；前180年吕后称制崩后，周勃、陈平、刘章诛灭诸吕迎立汉文帝，休养生息。</li>
+          <li><a href="./?year=-100"><strong>西汉历史地图（前202—25 · Western Han）</strong></a> — 都城：长安。代表事件：前202年韩信等合围垓下灭项羽，汉高祖刘邦称帝，旋都关中；前200年汉高祖亲征匈奴困于白登，汉初遂行和亲之策；前195年汉高祖诛韩信彭越定白马之盟；高祖崩，吕后掌政；前180年吕后称制崩后，周勃、陈平、刘章诛灭诸吕迎立汉文帝，休养生息。</li>
           <li><a href="./?year=100"><strong>东汉历史地图（25—220 · Eastern Han）</strong></a> — 都城：洛阳。代表事件：25年刘秀鄗城称帝定都洛阳；赤眉立刘盆子陷长安灭更始；公孙述称成家帝；27年冯异崤底大破赤眉，刘盆子降宜阳，光武定关中；吴汉等东征斩梁王刘永；29年耿弇临淄平张步，窦融河西五郡归汉，邓让率江南七郡内附，关东底定；32年光武亲征高平会窦融合围隗嚣，34年灭隗纯平定陇右，天下唯余巴蜀。</li>
           <li><a href="./?year=250"><strong>三国历史地图（220—280 · Three Kingdoms）</strong></a> — 都城：洛阳 / 成都 / 建业。代表事件：220年魏王曹操病逝；曹丕采陈群议行九品官人法，旋迫汉献帝禅让建曹魏；221年闻汉献帝遇害传言，刘备在成都称帝延续汉室正统，国号汉（蜀汉）；222年夷陵之战陆逊火烧连营破刘备；同年曹魏平河西复通西域，置长史；223年刘备病逝永安白帝城，临终托孤于丞相诸葛亮。</li>
           <li><a href="./?year=300"><strong>西晋历史地图（280—316 · Western Jin）</strong></a> — 都城：洛阳。代表事件：280年孙皓降晋，西晋灭吴三国归晋；颁占田制与罢州郡兵，启“太康之治”；289年太康年间门阀骄奢斗富；武帝大封诸王出镇重兵，命刘渊领并州匈奴部；291年晋惠帝初年贾南风诛外戚杨骏与辅政宗王，八王之乱爆发；299年关陇氐羌齐万年之乱历两年余始平；江统著《徙戎论》警诫五胡内迁隐患。</li>
@@ -556,8 +586,8 @@
       <section id="seo-static-topics-section">
         <h3>五、静态历史地理专题图志索引（Static Historical Geography Topic Pages）</h3>
         <ul>
-          <li><a href="./topics/index.html"><strong>江山时序专题图志总览（139篇静态历史地理百科目录）</strong></a></li>
-          <li><a href="./topics/persons.html"><strong>江山时序历代人物志与国器流转总录（72篇独立人物图志）</strong></a></li>
+          <li><a href="./topics/index.html"><strong>江山时序专题图志总览（144篇静态历史地理百科目录）</strong></a></li>
+          <li><a href="./topics/persons.html"><strong>江山时序历代人物志与国器流转总录（77篇独立人物图志）</strong></a></li>
           <li><a href="./topics/places.html"><strong>江山时序历代地区志与雄关总录（22篇核心名城沿革图志）</strong></a></li>
           <li><a href="./topics/story-anshi.html"><strong>安史之乱历史地图（755—763年）双阵营始末沙盘图志（静态专题页）</strong></a></li>
           <li><a href="./topics/story-jingkang.html"><strong>靖康之变历史地图（1125—1142年）双阵营始末沙盘图志（静态专题页）</strong></a></li>
@@ -638,8 +668,10 @@
           <li><a href="./topics/person-hanxin.html"><strong>韩信（？—前196）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-hanwudi.html"><strong>汉武帝（前156—前87）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-simaqian.html"><strong>司马迁（前145—？）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
+          <li><a href="./topics/person-hanxuandi.html"><strong>汉宣帝（前91—前48）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-wangmang.html"><strong>王莽（前45—23）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-liuxiu.html"><strong>刘秀（前5—57）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
+          <li><a href="./topics/person-hanmingdi.html"><strong>汉明帝（28—75）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-banchao.html"><strong>班超（32—102）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-caocao.html"><strong>曹操（155—220）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-guanyu.html"><strong>关羽（？—220）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
@@ -668,6 +700,7 @@
           <li><a href="./topics/person-licunxu.html"><strong>李存勖（885—926）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-chairong.html"><strong>柴荣（921—959）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-zhaokuangyin.html"><strong>赵匡胤（927—976）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
+          <li><a href="./topics/person-songtaizong.html"><strong>宋太宗（939—997）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-fanzhongyan.html"><strong>范仲淹（989—1052）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-liyuanhao.html"><strong>李元昊（1003—1048）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-simaguang.html"><strong>司马光（1019—1086）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
@@ -684,10 +717,12 @@
           <li><a href="./topics/person-lanyu.html"><strong>蓝玉（？—1393）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-zhudi.html"><strong>朱棣（1360—1424）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-yudayou.html"><strong>俞大猷（1503—1579）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
+          <li><a href="./topics/person-mingshizong.html"><strong>嘉靖帝（1507—1567）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-huzongxian.html"><strong>胡宗宪（1512—1565）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-hairui.html"><strong>海瑞（1514—1587）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-zhangjuzheng.html"><strong>张居正（1525—1582）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-qijiguang.html"><strong>戚继光（1528—1588）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
+          <li><a href="./topics/person-mingshenzong.html"><strong>万历帝（1563—1620）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-huangtaiji.html"><strong>皇太极（1592—1643）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-lizicheng.html"><strong>李自成（1606—1645）时空轨迹与生平史事图志（静态专题页）</strong></a></li>
           <li><a href="./topics/person-kangxi.html"><strong>康熙帝（1654—1722）时空轨迹与生平史事图志（静态专题页）</strong></a></li>

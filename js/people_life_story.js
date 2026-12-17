@@ -49,12 +49,20 @@
       if (Object.hasOwn(centers,name)) return {coord:centers[name]};
     };
   }
-  function locationButton(i, name, city) {
+  function locationButton(i, name, city, qualifier='') {
     if (!city) return '';
     const [lng,lat] = city.coord;
     const label = city.modern && city.modern!==name ? '今'+city.modern+'一带' : name+'一带';
     return `<button type="button" data-life-location="${i}" data-lng="${lng}" data-lat="${lat}"
-      data-place-label="${esc(label)}" title="${esc(label)}，仅示意大致位置">地图看${esc(name)}</button>`;
+      data-place-label="${esc(label)}" title="${esc(label)}，仅示意大致位置">地图看${esc(name)}${qualifier?` · ${esc(qualifier)}`:''}</button>`;
+  }
+
+  function folioMarkup(entry) {
+    if (!entry.folios?.length) return '';
+    return entry.folios.map(f => `<button type="button" class="folio-launch" data-folio="${esc(f.id)}" aria-haspopup="dialog">
+      <span class="folio-crop" aria-hidden="true"><img loading="lazy" decoding="async" fetchpriority="low" src="${esc(f.preview)}" alt=""></span>
+      <span><b>${esc(f.title)}</b><small>${f.width > 2 * f.height ? '展卷细读' : '放大看图'} · 查看出处</small></span>
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button>`).join('');
   }
 
   function workMarkup(work, prose) {
@@ -63,9 +71,10 @@
       `<button type="button" data-year="${work.year}" class="work-year" title="在地图上对照《${esc(work.title)}》的系年">地图看 ${work.year < 0 ? '前' : ''}${Math.abs(work.year)} 年</button> ` : '';
     return `<section class="life-work"${anchor}><h5>${esc(work.title)}</h5><blockquote>${esc(work.quote)}</blockquote>
       <p>${prose(work.context)}</p><p class="life-date-note">${jump}${esc(work.date_note)}</p>
+      ${folioMarkup(work)}
       ${work.full_text ? `<details class="life-full-work"><summary>${work.reading_label ? esc(work.reading_label) : work.title.includes('传习录')?'展开这则语录':work.full_text.startsWith('樂府詩集')?'展开所引版本':'展开这篇作品'}</summary><div class="life-original">${esc(work.full_text)}</div></details>` : ''}
       <a href="${esc(work.source.url)}" target="_blank" rel="noopener">核对作品原文与版本 ↗</a>
-      ${work.facsimile ? `<a href="${esc(work.facsimile)}" target="_blank" rel="noopener noreferrer">查看手稿影像 ↗</a>` : ''}</section>`;
+      ${work.facsimile ? `<a href="${esc(work.facsimile)}" target="_blank" rel="noopener noreferrer">${esc(work.facsimile_label || '查看手稿影像')} ↗</a>` : ''}</section>`;
   }
 
   // Keep the volume visible. Several chapters compare conflicting passages in
@@ -134,14 +143,24 @@
     return `<section class="life-story" aria-label="${esc(person.name)}的${story.fragmentary?'史料侧写':'生平'}">
       <ol class="life-chapters">${story.chapters.map((chapter,i) => {
         const locations=[...new Set(chapter.place.split(/[—、]/))];
+        // A curated itinerary is authoritative for that episode. In particular,
+        // a proposed posting or a place in a poem is not another recorded visit.
+        const stations = person.itinerary?.filter(s => s.chapter===i);
+        const pins = stations ? stations.map(s =>
+          locationButton(i, s.place, s, s.kind==='行迹'?'':s.kind)).join('') :
+          locations.map(name=>locationButton(i,name,town(name))).join('');
         return `<li id="life-chapter-${i}"><div class="life-chapter-head"><p class="life-time"><span>${String(i+1).padStart(2,'0')}</span>${esc(chapter.time_label)} · ${esc(chapter.place)}</p><h4>${esc(chapter.title)}</h4></div>
-          <p>${prose(chapter.display_text||chapter.text)} ${sources(person, chapter.source_ids)}</p>
+          <p>${prose(chapter.display_text||chapter.text)} ${chapter.study ? `<a href="${esc(chapter.study.url)}" target="_blank" rel="noopener noreferrer">${esc(chapter.study.work)} ↗</a>` : sources(person, chapter.source_ids)}</p>
           ${chapter.reading_note?`<details class="life-reading-note"><summary>考据与阅读说明</summary><p>${esc(chapter.reading_note)}</p></details>`:''}<div class="life-map-actions">${chapter.year != null ? `<button data-year="${chapter.year}">地图看 ${chapter.year < -841 ? '约' : ''}${chapter.year<0?'前'+(-chapter.year):chapter.year} 年</button>` : ''}
-          ${locations.map(name=>locationButton(i,name,town(name))).join('')}</div>
-                ${i===0 && story.scene ? `<figure class="life-scene"><img width="1024" height="1024" src="${esc(story.scene.file)}" alt="${esc(story.scene.alt)}" loading="lazy"><figcaption>${esc(story.scene.caption)}</figcaption></figure>` : ''}
+          ${pins}</div>
+          ${folioMarkup(chapter)}
+          ${i===0 && story.scene ? `<figure class="life-scene"><img width="1024" height="1024" src="${esc(story.scene.file)}" alt="${esc(story.scene.alt)}" loading="lazy"><figcaption>${esc(story.scene.caption)}</figcaption></figure>` : ''}
           ${works.filter(w => w.after_chapter === i + 1).map(w => workMarkup(w, prose)).join('')}</li>`;
       }).join('')}</ol>
       <section class="life-aftermath" id="life-impact"><h3>${story.fragmentary?'史料能告诉我们的事':'历史贡献与影响'}</h3><p>${prose(story.legacy)} ${sources(person, impactSources.length ? impactSources : undefined)}</p></section>
+      ${(person.further_reading||[]).filter(r=>r.label).map(r=>`<aside class="life-passage">
+        <a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.work)}">${esc(r.label)} ↗</a>
+        <p>${esc(r.note)}</p><small>${esc(r.locator)}</small></aside>`).join('')}
       ${voices(person, prose)}
       ${story.culture?`<section class="life-reception"><h3>文化记忆</h3><p>${prose(story.culture)}</p></section>`:''}
       ${appendix.length ? `<h3>再读几篇作品</h3>${appendix.map(w => workMarkup(w, prose)).join('')}` : ''}

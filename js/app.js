@@ -12051,7 +12051,7 @@
     for (const install of window.__ATLAS_MIXINS.splice(0)) install(HistoricalAtlasController);
   }
   const bootAtlasApp = () => {
-    if (window.atlasApp) return;
+    if (window.atlasApp || document.documentElement?.dataset?.atlasIncomplete) return;
     const app = new HistoricalAtlasController();
     window.atlasApp = app;
     window.atlasAPI = {

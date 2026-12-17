@@ -1,4 +1,5 @@
 """Portable publication gates; these tests do not submit any model jobs."""
+import hashlib
 import http.client
 import json
 from pathlib import Path
@@ -36,15 +37,16 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(len(people), 936)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertGreaterEqual(len(focused), 741)
+        self.assertGreaterEqual(len(focused), 864)
+        self.assertTrue(all(p.get('life_story') for p in people if p.get('supplement')))
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 3434)
-        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 255)
+        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 6034)
+        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 552)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
-        self.assertEqual(len(profiles), 193)
-        self.assertEqual(sum(len(p['entries']) for p in profiles), 999)
+        self.assertEqual(len(profiles), 215)
+        self.assertEqual(sum(len(p['entries']) for p in profiles), 1084)
         self.assertEqual(sum(p.get('date_status') == 'reference' for p in people), 219)
         self.assertEqual(sum(bool(p.get('personal_name')) for p in people), 232)
         ids = {p['id'] for p in people}
@@ -78,8 +80,8 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(info['dated_chapters'], sum(
             chapter['year'] is not None for life in lives for chapter in life['chapters']))
         self.assertEqual(info['chronicle_pick_years'], len(self.data['chronicle_picks']))
-        self.assertGreaterEqual(info['appraisals'], 934)
-        self.assertGreaterEqual(info['appraisal_passages'], 915)
+        self.assertGreaterEqual(info['appraisals'], 1246)
+        self.assertGreaterEqual(info['appraisal_passages'], 1223)
         self.assertEqual(info['reading_links'], sum(len(p.get('reading_links', [])) for p in people))
         self.assertEqual(info['reading_notes'], 860)
         self.assertEqual(info['wikipedia_notes'], 857)
@@ -145,6 +147,52 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(fallback, {'辛余靡', '师酉', '李克'})
         self.assertEqual(indirect, {'盂', '史墙', '雍姬', '密康公母'})
 
+    def test_reading_paths_and_reproduction_files(self):
+        info = json.loads((ROOT / 'PUBLICATION.json').read_text())['catalog']
+        people = self.data['people']
+        scenes = self.data['read_together']
+        self.assertEqual(info['read_together_years'], len(scenes))
+        self.assertEqual(info['read_together_entries'], sum(len(v['entries']) for v in scenes.values()))
+        self.assertEqual(info['calendar_notes'], len(self.data['calendar_notes']))
+        self.assertEqual(info['itineraries'], sum(bool(p.get('itinerary')) for p in people))
+        self.assertEqual(info['itinerary_stops'], sum(len(p.get('itinerary', [])) for p in people))
+        self.assertEqual(info['historical_portraits'], sum(bool(p.get('historical_portrait')) for p in people))
+        catalog = json.loads((ROOT / 'data/people/folio-sources.json').read_text())
+        self.assertEqual(info['folios'], len(catalog))
+        self.assertGreaterEqual(len(catalog), 29)
+        appeared = set()
+        for p in people:
+            life = p.get('life_story', {})
+            for entry in life.get('works', []) + life.get('chapters', []):
+                for plate in entry.get('folios', []):
+                    row = catalog[plate['id']]
+                    appeared.add(plate['id'])
+                    self.assertEqual({k: row[k] for k in plate if k != 'id'},
+                                     {k: v for k, v in plate.items() if k != 'id'})
+        self.assertEqual(appeared, set(catalog))
+        for key, row in catalog.items():
+            with self.subTest(plate=key):
+                self.assertIn(row['license'], {'Public domain', 'CC0', 'CC0 1.0'})
+                self.assertTrue(row['source_url'].startswith('https://'))
+                for field in ('file', 'preview'):
+                    path = ROOT / row[field]
+                    self.assertEqual(path.parent, ROOT / 'assets/people-folios')
+                    self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                                     row[field + '_sha256'])
+
+    def test_all_reviewed_portraits_reach_their_reader_cards(self):
+        by_id = {p['id']: p for p in self.data['people']}
+        portraits = json.loads((ROOT / 'data/people/portrait-sources.json').read_text())['portraits']
+        self.assertEqual(set(portraits), {key for key, p in by_id.items() if p.get('historical_portrait')})
+        self.assertGreaterEqual(len(portraits), 437)
+        for key, info in portraits.items():
+            with self.subTest(person=key):
+                self.assertEqual(by_id[key]['historical_portrait'], info)
+                self.assertEqual(by_id[key]['portrait'], info['file'])
+                self.assertEqual(hashlib.sha256((ROOT / info['file']).read_bytes()).hexdigest(), info['sha256'])
+                self.assertTrue(info['artist'] and info['license'] and info['source_url'].startswith('https://'))
+                self.assertEqual(info['review_status'], 'approved_source_and_visual_review')
+
     def test_sources_and_images_are_usable(self):
         for person in self.data['people']:
             with self.subTest(person=person['id']):
@@ -154,6 +202,10 @@ class PublicationTest(unittest.TestCase):
                     self.assertTrue(source['cached_text'].startswith('https://'))
                 if person['portrait_available']:
                     self.assertTrue((ROOT / person['portrait']).is_file())
+                    preview = ROOT / person['portrait_preview']
+                    self.assertEqual(preview.parent, ROOT / 'assets/people-previews')
+                    self.assertEqual(preview.read_bytes()[8:12], b'WEBP')
+                    self.assertLess(preview.stat().st_size,64*1024)
                 if person.get('life_story'):
                     source_ids = {s['id'] for s in person['sources']}
                     for chapter in person['life_story']['chapters']:
@@ -191,7 +243,9 @@ class PublicationTest(unittest.TestCase):
                 continue
             if path.is_file() and path.suffix in ('.html', '.js', '.py', '.json', '.md'):
                 # Construct the scan term without making the test itself match it.
-                self.assertNotIn('/' + 'Users' + '/' + 'karlyang', path.read_text(), str(path))
+                text = path.read_text()
+                for home in ('Users', 'home'):
+                    self.assertNotIn('/' + home + '/', text, str(path))
 
     def test_workbench_and_reader_modes(self):
         self.assertIn('window.JIANGSHAN_PUBLIC=true;', (ROOT / 'index.html').read_text())

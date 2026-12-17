@@ -46,3 +46,38 @@ mptwo|《马可·波罗游记》英译本第二卷扬州、杭州诸章及校注
 mpwill|威尼斯马尔恰纳国家图书馆藏马可·波罗遗嘱，Scrinium 影印本说明|https://www.scrinium.org/en-us/Committenza/Biblioteca-Nazionale-Marciana/il-testamento-di-marco-polo|EgoMarcusPaulo
 scgm|赵东海《石重贵北迁黄龙府史实考》摘要与注释（《宋史研究论丛》2025年第3期）|https://soyj.cbpt.cnki.net/portal/journal/portal/client/paper/674620696b608bea4a24785b7de1297e|未到达黄龙府
 scmzb|《大契丹国故晋王墓志铭并序》录文（如是我文1123 转录，核对所附铭文）|https://www.sina.cn/news/detail/5262651669348577.html|保宁六年六月十八日
+zhangshi|故宫博物院藏《张先十咏图卷》著录与图版（新00202006）|https://www.dpm.org.cn/collection/paint/228297.html|出于对父亲的怀念
+heci|中国孔子网《全宋词》贺铸|https://www.chinakongzi.org/kzsf/wxxs/mingpian/quansongci/200705/t20070522_16916.htm|重过阊门万事非
+wenstudy|上海博物馆《明 文徵明 真赏斋图卷》|https://www.shanghaimuseum.net/mu/frontend/pg/m/article/id/CI00000949|图绘其友华夏书斋
+wengarden|大都会艺术博物馆《拙政园图册》藏品数据|https://collectionapi.metmuseum.org/public/collection/v1/objects/39654|1551
+yanql|故宫博物院《颜勤礼碑》|https://www.dpm.org.cn/collection/impres/234175.html|大历十四年（779年）
+furong|故宫博物院《赵佶芙蓉锦鸡图轴》|https://www.dpm.org.cn/collection/paint/230125.html|秋劲拒霜盛
+ruihe|《人民日报》文物专栏《千年瑞鹤，一图传世》|https://paper.people.com.cn/rmrb/pc/content/202602/22/content_30141428.html|政和二年
+zhwti|中国航海博物馆 · 郑和七次下西洋（郑和研究会）|https://www.wti.ac.cn/wti/zhls/7351.jhtml|宣德八年，郑和船队返航
+dpmwu|故宫博物院 · 朱瞻基《武侯高卧图》卷|https://www.dpm.org.cn/collection/paint/231097.html|宣德戊申御笔戏写
+zhwz|北京市政府 · 智化寺|https://www.beijing.gov.cn/renwen/rwzyd/qgzdwwbhdw/zhs/202210/t20221026_2845302.html|旌忠祠
+dpmu|故宫博物院《隆庆皇帝》|https://www.dpm.org.cn/court/lineage/226264.html|隆庆皇帝名朱载坖
+dnwan|故宫博物院《万历皇帝》|https://www.dpm.org.cn/court/lineage/226265.html|八月十七日生
+jdcn|《景德镇日报》 · “赐年号”与“底款”说（2022）|https://credit.jdz.gov.cn/cms/content/queryOfPreview.action?contentId=21014|难作定论的课题
+kqnan|中国社会科学网 · 孔氏南宗及其文化精神传承（2026）|https://www.cssn.cn/skgz/bwyc/202609/t20260901_6065306.shtml|定居衢州
+ylddyn|中国国家图书馆 · 《永乐大典》定稿与正本|https://www.nlc.cn/pcab/xctg/bd/20230704_216405.shtml|永乐六年写定
+lnzbb|辽宁省文化和旅游厅 · 镇边堡城址|https://whly.ln.gov.cn/whly/wlzt/lnww/zdwwbhdw/8FF90E977D0A4170BFF290A3A3A1B335/index.shtml|毕恭主持修建镇边堡
+galles|联合国教科文组织 · 斯里兰卡加勒三语碑|https://www.unesco.org/en/memory-world/trilingual-inscription-tribhashasellipiya|1409
+yml|Yuk Tung Liu《中国历代朔闰表》明代 · 13 月表示次年一月|https://ytliu0.github.io/ChineseCalendar/table_period_chinese.html?period=ming|明思宗崇禎十一年
+jknew|全国哲学社会科学工作办公室《2017年度全国十大考古新发现》四川彭山江口遗址|https://www.nopss.gov.cn/n1/2018/0411/c219468-29919113.html|大顺通宝
+jkwhb|文化和旅游部转国家博物馆《江口沉银》考古成果展|https://www.mct.gov.cn/whzx/zsdw/zggjbwg/201806/t20180627_833543.html|西王赏功
+kflood|Storozum 等《1642 年开封黄河洪水的地质考古证据》Scientific Reports（2020）|https://www.nature.com/articles/s41598-020-60169-1|Yongning
+yw3|Yuk Tung Liu《中国历代朔闰表》三国|https://ytliu0.github.io/ChineseCalendar/table_period_chinese.html?period=weishuwu|魏元帝咸熙二年
+yson|Yuk Tung Liu《中国历代朔闰表》宋|https://ytliu0.github.io/ChineseCalendar/table_period_chinese.html?period=song|宋高宗紹興十一年
+yt5|Yuk Tung Liu《中国历代朔闰表》唐、五代|https://ytliu0.github.io/ChineseCalendar/table_period_chinese.html?period=tang5|唐玄宗天寶十五載
+xnong|信阳农林学院·古代农耕系列《农政全书》编撰与刊行|https://www.xyafu.edu.cn/jxjykczx/info/1092/1036.htm|陈子龙等人负责修订
+xiasj|《松江年鉴》2019·夏允彝、夏完淳父子墓|https://www.songjiang.gov.cn/sjsz/sjnj/sjnj2019/files/basic-html/page346.html|夏完淳
+xiaxc|中国孔子网·夏完淳|https://www.chinakongzi.org/kzsf/wxxs/zuozhe/xiawanchun/200705/t20070524_49326.htm|细林野哭
+chensd|《陈忠裕全集》卷末·识典古籍|https://www.shidianguji.com/book/NA13497/chapter/1m596wq0esw8i|细林野哭
+szfn|《庐山高图》 · 沈周画，台北故宫藏，公版图档|https://commons.wikimedia.org/wiki/File:Lofty_Mt.Lu_by_Shen_Zhou.jpg|成化丁亥
+szfy|《夜坐图》 · 沈周画，公版图档|https://commons.wikimedia.org/wiki/File:%E6%B2%88%E5%91%A8-%E5%A4%9C%E5%9D%90%E5%9C%96.jpg|夜坐圖
+ricmap|利玛窦《坤舆万国全图》六幅合览，1602 年图版|https://commons.wikimedia.org/wiki/File:Kunyu_Wanguo_Quantu_by_Matteo_Ricci_All_panels.jpg|1602
+dayuding|中国国家博物馆·大盂鼎铭文释读与断代|https://www.chnmuseum.cn/portals/0/web/zt/202106dayuding/index-back.html|盂鼎的时代为周康王二十三年
+dpmwx|北京故宫博物院·冯承素行书摹兰亭序卷|https://www.dpm.org.cn/collection/handwriting/228279.html|神龙本
+oracwd|中研院史语所历史文物陈列馆·带卜辞龟腹甲《乙》0507 +《丙》0284|https://museum.sinica.edu.tw/collection/32/item/776/|武丁時期一次大規模狩獵
+wdcar|中国国家博物馆研究院原副院长于成龙解读商代卜辞（中新社）|https://www.gqb.gov.cn/news/2023/0105/55933.shtml|子央从车上跌落
