@@ -590,7 +590,10 @@
         const dup = deduped.find((prev) => {
           const dy = Math.abs(prev.year - ev.year);
           if (dy > 1) return false;
-          if (dy > 0 && (ev.byPersonsTag || prev.byPersonsTag)) return false;
+          // Consecutive notices at one city can document separate events
+          // (e.g. the Kaifeng purge of 950 and the enthronement of 951).
+          if (dy > 0 && (ev.byPersonsTag || prev.byPersonsTag ||
+              ev.milestone?.distinctStop || prev.milestone?.distinctStop)) return false;
           const km = this.projector.greatCircleKm(prev.coord, ev.coord);
           if (prev.src === ev.src) {
             if (ev.src === 'J' || ev.src === 'J_CO') return false;
@@ -2899,6 +2902,7 @@
         listEl.appendChild(li);
       });
 
+      this.annotatePeopleMap?.(listEl, this.activePerson);
       if (scrollEl) {
         if (activeLi && typeof activeLi.scrollIntoView === 'function') {
           activeLi.scrollIntoView({ block: 'nearest' });

@@ -5,8 +5,8 @@
   "license": "GPL-3.0",
   "local_branch": "codex/jiangshan-people",
   "runtime_data": {
-    "commit": "e734d02ef324e999181275f16b1b12e94811702b",
-    "retrieved_on": "2026-12-14",
+    "commit": "c0ae7a3181aa605f6f223c4f9077f97066a8772d",
+    "retrieved_on": "2026-12-16",
     "components": [
       "data/atlas",
       "data/sources",
@@ -32,7 +32,20 @@
       "#756",
       "#780",
       "#796",
-      "#832"
+      "#832",
+      "#830",
+      "#831",
+      "#834",
+      "#835",
+      "#836",
+      "#838",
+      "#839",
+      "#840",
+      "#842",
+      "#843",
+      "#844",
+      "#845",
+      "#847"
     ],
     "mode": "Selected data and runtime fixes only. The base commit above still identifies the original checkout."
   }
