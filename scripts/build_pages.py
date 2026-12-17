@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = {
     'index.html', 'manifest.webmanifest', 'robots.txt', 'PUBLIC_ABOUT.html',
     'NOTICE', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'PUBLICATION.json',
+    'assets/terrain/index.json',
     'data/people/people.json', 'data/people/portrait-sources.json', 'data/people/folio-sources.json',
     'data/people/reader/index.json', 'data/people/reader/search.json', 'data/people/reader/works.json',
 }
@@ -24,6 +25,24 @@ def included(path):
             (path.parent == Path('js') and path.suffix == '.js') or
             (name.startswith('assets/') and path.suffix in EXTENSIONS and
              'generated' not in path.parts))
+
+
+def validate_terrain(out):
+    # The zoomed map fetches this manifest lazily. Check the exported files,
+    # not the source tree, so a missing allow-list entry fails before deploy.
+    root = out / 'assets/terrain'
+    levels = json.loads((root / 'index.json').read_text())['levels']
+    expected = set()
+    for z, entries in levels.items():
+        for entry in entries:
+            if not re.fullmatch(r'[0-9]+', z) or not re.fullmatch(r'[0-9]+_[0-9]+', entry):
+                raise ValueError('Invalid terrain coordinates')
+            x, y = entry.split('_')
+            expected.add(root / z / x / (y + '.webp'))
+    present = set(root.glob('*/*/*.webp'))
+    if not expected or expected != present:
+        raise ValueError(f'Terrain manifest mismatch: {len(expected - present)} missing, '
+                         f'{len(present - expected)} unlisted')
 
 
 def main(out):
@@ -41,6 +60,7 @@ def main(out):
             raise FileNotFoundError(name)
     if 'window.JIANGSHAN_PUBLIC=true;' not in (out / 'index.html').read_text():
         raise ValueError('Build requires read-only mode')
+    validate_terrain(out)
     people = json.loads((out / 'data/people/people.json').read_text())['people']
     directory = json.loads((out / 'data/people/reader/index.json').read_text())
     if [p['id'] for p in people] != [p['id'] for p in directory['people']]:

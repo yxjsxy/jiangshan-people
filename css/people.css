@@ -393,6 +393,11 @@
   #people-pane .reading-nav {margin-top:12px}
 }
 
+/* A ruler with writings can have nine section labels plus the outline. */
+@media(max-width:360px){
+  #people-pane .person-article:has(.life-story) .reading-nav {margin-inline:-8px;padding-inline:0}
+}
+
 /* Reviewed reading itineraries use the same space as the atlas citations. */
 #reading-route, #native-atlas, .route-steps {scroll-margin-top:12px}
 #reading-location circle.route-neighbour {stroke:#80372b;stroke-width:1.5;fill:#fdf3dd}
