@@ -358,8 +358,11 @@
       this.provinces = window.PROVINCE_OUTLINES || [];
       this.corridors = window.CORRIDOR_DATA || [];
       this.snapshots = window.ATLAS_SNAPSHOTS || {};
+      this.publicEras = window.JIANGSHAN_MAP_CHUNKS;
+      const first = this.publicEras && window.JiangshanFirstMap;
+      if (first?.loaded) this._loadedDynastyChunks = new Set([first.key]);
       this._fullSnapshotsLoaded = Boolean(
-        window.ATLAS_FULL_SNAPSHOTS_LOADED || (this.snapshots && this.snapshots.s_prc)
+        window.ATLAS_FULL_SNAPSHOTS_LOADED || (!this.publicEras && this.snapshots && this.snapshots.s_prc)
       );
       this._fullSnapshotsPromise = null;
       this._enLocalePromise = null;
@@ -519,15 +522,18 @@
       // Activate Google Fonts only after window.load (with media="print" onload="this.media='all'")
       // so unreachable font hosts never block first paint, DOMContentLoaded, or load.
       // Mainland China timezones route through the fonts.loli.net mirror since fonts.googleapis.com is TCP-blackholed.
-      let tz = '';
-      try {
-        tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').toLowerCase();
-      } catch (_) {}
-      const useCnMirror = /^asia\/(shanghai|chongqing|chungking|harbin|urumqi|kashgar)$/.test(tz);
       const run = () => {
+        let tz = '';
+        try {
+          tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').toLowerCase();
+        } catch (_) {}
+        const useCnMirror = /^asia\/(shanghai|chongqing|chungking|harbin|urumqi|kashgar)$/.test(tz);
         document.querySelectorAll('link[data-font-href]').forEach((lnk) => {
           let url = lnk.getAttribute('data-font-href');
           if (!url || lnk.getAttribute('href')) return;
+          // Hundreds of CJK glyph ranges can arrive halfway through reading,
+          // moving paragraphs and labels. Use the installed Song/Hei faces.
+          if (this.origins && (!url.includes('Ma+Shan+Zheng') || navigator.connection?.saveData)) return;
           if (useCnMirror) url = url.replace(/^https:\/\/fonts\.googleapis\.com\//, 'https://fonts.loli.net/');
           lnk.setAttribute('href', url);
         });
@@ -558,7 +564,9 @@
           conn && (conn.saveData || /(^|-)2g$|^3g$/.test(conn.effectiveType || ''))
         );
         // On 2G/3G or Data Saver, fetch heavy bundles only on-demand when the user switches eras or opens lore.
-        if (constrainedLink) return;
+        // The reader loads map tools on use. A biography or a search should
+        // not compete with the full map, narration and place index on 4G.
+        if (constrainedLink || this.origins) return;
         const scheduleIdle =
           typeof window.requestIdleCallback === 'function'
             ? (fn) => window.requestIdleCallback(fn, { timeout: 400 })
@@ -680,6 +688,8 @@
       if (typeof document === 'undefined' || !document.head) return Promise.resolve();
       return new Promise((resolve) => {
         const s = document.createElement('script');
+        // A requested dynasty competes with the relief and thumbnail images.
+        if (this.publicEras && src.startsWith('js/snapshots/')) s.fetchPriority = 'high';
         s.src = src;
         s.async = true;
         s.onload = () => resolve();
@@ -712,7 +722,7 @@
       if (this._fullSnapshotsLoaded) return Promise.resolve(this.snapshots);
       if (
         window.ATLAS_FULL_SNAPSHOTS_LOADED ||
-        (window.ATLAS_SNAPSHOTS && window.ATLAS_SNAPSHOTS.s_prc)
+        (!this.publicEras && window.ATLAS_SNAPSHOTS && window.ATLAS_SNAPSHOTS.s_prc)
       ) {
         this.snapshots = window.ATLAS_SNAPSHOTS;
         this._hydrateSnapshots();
@@ -726,7 +736,7 @@
           const loaded = Boolean(
             typeof window !== 'undefined' &&
               (window.ATLAS_FULL_SNAPSHOTS_LOADED ||
-                (window.ATLAS_SNAPSHOTS && window.ATLAS_SNAPSHOTS.s_prc))
+                (!this.publicEras && window.ATLAS_SNAPSHOTS && window.ATLAS_SNAPSHOTS.s_prc))
           );
           if (!loaded) {
             this._fullSnapshotsPromise = null;
@@ -757,7 +767,8 @@
     }
 
     _ensureDynastySnapshots(dynastyKey, expectedSnapKey = null) {
-      if (!dynastyKey || dynastyKey === 'prc' || this._fullSnapshotsLoaded) {
+      if (!dynastyKey || (dynastyKey === 'prc' && !this.publicEras) || this._fullSnapshotsLoaded ||
+          this.origins?.periods.some(d => d.key === dynastyKey)) {
         return Promise.resolve(this.snapshots);
       }
       if (!this._loadedDynastyChunks) this._loadedDynastyChunks = new Set();
@@ -769,9 +780,16 @@
         return Promise.resolve(this.snapshots);
       }
       if (!this._dynastyChunkPromises[dynastyKey]) {
-        this._dynastyChunkPromises[dynastyKey] = this._loadScriptOnce(
-          this._lazyAssetUrl(`js/snapshots/${dynastyKey}.js`, 'vSnapshots')
-        ).then(() => {
+        const file = `js/snapshots/${dynastyKey}.js`;
+        const rev = this.publicEras?.[dynastyKey]?.[1];
+        if (this.publicEras && !rev) return this._ensureFullSnapshots();
+        const url = rev ? file + '?v=' + rev : this._lazyAssetUrl(file, 'vSnapshots');
+        // Reuse the exact script begun by the public deep link. Consume it
+        // once so a failed initial load can still be retried normally.
+        const first = this.publicEras && window.JiangshanFirstMap;
+        const early = first?.src === url && first.ready;
+        if (early) window.JiangshanFirstMap = null;
+        this._dynastyChunkPromises[dynastyKey] = (early || this._loadScriptOnce(url)).then(() => {
           const snaps = typeof window !== 'undefined' ? window.ATLAS_SNAPSHOTS : null;
           const prefix = `s_${dynastyKey}`;
           const loaded = Boolean(
@@ -787,7 +805,9 @@
           );
           if (!loaded) {
             delete this._dynastyChunkPromises[dynastyKey];
-            return this.snapshots;
+            // A missing era file must not leave an empty map or cache a
+            // permanent failure. Other routes share the same full request.
+            return this.publicEras ? this._ensureFullSnapshots() : this.snapshots;
           }
           this.snapshots = snaps;
           this._hydrateSnapshots();
@@ -3051,7 +3071,7 @@
       }
       const dynastyKey = this._dynastyKeyForSnap(snapKey);
       const loader =
-        dynastyKey && dynastyKey !== 'prc' && !this._fullSnapshotsLoaded
+        dynastyKey && (dynastyKey !== 'prc' || this.publicEras) && !this._fullSnapshotsLoaded
           ? this._ensureDynastySnapshots(dynastyKey, snapKey)
           : this._ensureFullSnapshots();
       return loader.then(() => {
@@ -3073,13 +3093,28 @@
 
     // Until a snapshot arrives (the full bundle loads after first paint), hide the borders and key
     // instead of leaving another era's on screen. _renderPolitiesAndPrefectures shows them again.
+    _clearMapStatus() {
+      if (this._mapStatusTimer) clearTimeout(this._mapStatusTimer);
+      this._mapStatusTimer = null;
+      this._mapStatus?.remove();
+      this._mapStatus = null;
+      this.svg?.removeAttribute?.('aria-busy');
+    }
+
     _markAwaitingSnapshot(snapKey) {
+      this._mapRetry?.remove();
       if (this.snapshots && this.snapshots[snapKey]) return;
       if (this.svg && this.svg.classList) this.svg.classList.add('is-awaiting-snapshot');
       if (this.mapKey && this.mapKey.classList) this.mapKey.classList.add('is-awaiting-snapshot');
     }
 
     _withSnapshot(snapKey, cb) {
+      // Don't enqueue every intermediate era during a drag on a slow link.
+      // A pause or the final pointer position still resolves the exact year.
+      if (this._pendingReaderMap) {
+        clearTimeout(this._pendingReaderMap);
+        this._pendingReaderMap = null;
+      }
       if (this.snapshots && this.snapshots[snapKey]) {
         const snap = this.snapshots[snapKey];
         if (!this.snapshotCache[snapKey]) {
@@ -3088,7 +3123,51 @@
         cb(snap, false);
         return;
       }
-      this._fetchSnapshot(snapKey).then((snap) => cb(snap, true));
+      if (this.publicEras && this.viewportFrame) {
+        // Only announce an actual wait. While the user drags, keep the
+        // status tied to the last requested map, just like the polygons.
+        this._clearMapStatus();
+        this.svg?.setAttribute('aria-busy','true');
+        this._mapStatusTimer = setTimeout(() => {
+          if (this.activeSnapKey !== snapKey || this.snapshots[snapKey]) return;
+          const status = document.createElement('span');
+          status.id = 'map-progress';
+          status.setAttribute('role','status');
+          this.viewportFrame.appendChild(status);
+          this._mapStatus = status;
+          const label = this.dynastyBadge(this.dynasties[this.dynastyIdx]);
+          status.textContent = this.locale === 'en' ? `Loading map · ${label}` : this._zh(`正在载入${label}版图…`);
+        }, 320);
+      }
+      const fetchMap = () => this._fetchSnapshot(snapKey).then((snap) => {
+        if (this.publicEras && !this.snapshots[snapKey]) {
+          if (this.activeSnapKey === snapKey) this._offerMapRetry(snapKey, cb);
+          return;
+        }
+        cb(snap, true);
+      });
+      if (this.publicEras && this.isScrubbing) this._pendingReaderMap = setTimeout(fetchMap, 85);
+      else fetchMap();
+    }
+
+    _offerMapRetry(key, cb) {
+      this._clearMapStatus();
+      // Leave the year and person intact. A delayed response must never
+      // paint the shapes of an earlier request over another year.
+      this._mapRetry?.remove();
+      const box = document.createElement('div');
+      box.id = 'map-retry';
+      box.setAttribute('role', 'alert');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '重试地图';
+      button.onclick = () => {
+        box.remove();
+        if (this.activeSnapKey === key) this._withSnapshot(key, cb);
+      };
+      box.append('该年份版图未能载入，仍可阅读人物。', button);
+      document.body.append(box);
+      this._mapRetry = box;
     }
 
     _renderDynasty(dynasty, prevSnap = null) {
@@ -3390,6 +3469,7 @@
     }
 
     _renderPolitiesAndPrefectures(dynasty, snap) {
+      if (this._mapStatusTimer || this._mapStatus) this._clearMapStatus();
       if (this.svg && this.svg.classList) this.svg.classList.remove('is-awaiting-snapshot');
       if (this.mapKey && this.mapKey.classList) this.mapKey.classList.remove('is-awaiting-snapshot');
       if (this._deferredLoadsHeld) this._releaseDeferredLoads();
@@ -4408,7 +4488,7 @@
         }
       }
       const ar = defCam.h / defCam.w;
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
+      const isMobile = this._isMobileViewport();
       const padX = isMobile ? 74 : 112;
       const padY = isMobile ? 76 : 96;
       const reqW = Math.max(maxX - minX + padX * 2, (maxY - minY + padY * 2) / ar);
@@ -4581,7 +4661,7 @@
       if (!dynasty || !this.milestoneBalloon) return;
       const milestonesHidden =
         this.grpMilestones && this.grpMilestones.classList.contains('is-hidden');
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
+      const isMobile = this._isMobileViewport();
       const genCard = this._id('genealogy-card');
       const mobileOverlayBusy =
         isMobile &&
@@ -4852,9 +4932,9 @@
       this.milestoneBalloon.innerHTML =
         `<div class="ep-head"><span class="ep-year">${yrText} · ${eraLabel}</span>${placeHtml}${relicHtml}${storyHtml}<button type="button" class="ep-close" title="${closeTitle}" aria-label="${closeLabel}">×</button></div>` +
         `<div class="ep-text">${headlineText}</div>`;
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
+      const isMobile = this._isMobileViewport();
       const isMultiAnchor = anchors.length >= 2;
-      const maxW = isMobile ? Math.min(268, (window.innerWidth || 390) - 20) : 348;
+      const maxW = isMobile ? Math.min(268, (this._atlasViewportWidth || window.innerWidth || 390) - 20) : 348;
       const headW =
         this._estimateLocalTextWidth(
           `${yrText} · ${eraLabel}${placeEstText ? ` ${placeEstText}` : ''}${relicStopIdx !== null ? ` 玺 ${relicLabel}` : ''}${storyHit ? ` 事 ${storyLabel}` : ''}`,
@@ -5091,7 +5171,7 @@
         return;
       }
       this.milestoneBalloon.classList.remove('is-offscreen');
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
+      const isMobile = this._isMobileViewport();
       const genCard = this._id('genealogy-card');
       const genOpen =
         genCard && !genCard.classList.contains('is-hidden') && !isMobile;
@@ -7337,9 +7417,13 @@
       if (!(opts && opts.skipRefreshLabels)) {
         this._refreshBandLabels();
       }
-      let lastResizeWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+      // A viewport read can force layout of the entire atlas. Reuse the
+      // width from before the DOM writes until the next resize.
+      let lastResizeWidth = this._bootInnerWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 0);
+      this._atlasViewportWidth = lastResizeWidth;
       window.addEventListener('resize', () => {
         const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
+        this._atlasViewportWidth = vw;
         if (Math.abs(vw - lastResizeWidth) <= 2) return;
         lastResizeWidth = vw;
         this._scrubberRailWidth = 0;
@@ -7461,6 +7545,12 @@
       const bubble = this._id('scrubber-Bubble');
       const bubbleText = this._id('bubble-text');
       if (!viewport || !bubble || !bubbleText) return;
+      // At <=640px CSS fixes the date between the controls and hides the
+      // pointer. Measuring its width here would flush the new SVG on each tick.
+      if (this._atlasViewportWidth > 0 && this._atlasViewportWidth <= 640) {
+        bubble.style.visibility = '';
+        return;
+      }
       const railW = viewport.clientWidth || this._scrubberRailWidth || 300;
       this._scrubberRailWidth = railW;
       const view = this._scrubberView || { start: 0, end: 1 };
@@ -8508,18 +8598,22 @@
         (111.32 * Math.cos(clampedLat * DEG_TO_RAD)) / this.projector.scale;
       const kmPerCssPx = kmPerSvgUnit / Math.max(0.05, screenScale);
 
-      const candidates = [20, 50, 100, 200, 500, 1000, 1500];
+      // Use a shorter distance at narrow widths. Clamping a long ruler
+      // while keeping its label would silently change the displayed scale.
+      const narrow = rw < 700;
+      const target = narrow ? 69 : 86;
+      const candidates = [1, 2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000];
       let bestKm = 500;
       let bestDiff = Infinity;
       for (const km of candidates) {
         const px = km / kmPerCssPx;
-        const diff = Math.abs(px - 86);
-        if (px >= 48 && px <= 145 && diff < bestDiff) {
+        const diff = Math.abs(px - target);
+        if (px <= (narrow ? 86 : 145) && diff < bestDiff) {
           bestDiff = diff;
           bestKm = km;
         }
       }
-      const barPx = Math.max(44, Math.min(150, Math.round(bestKm / kmPerCssPx)));
+      const barPx = Math.max(1, Math.round(bestKm / kmPerCssPx));
       const width = `${barPx}px`;
       const label = `${bestKm} km`;
       if (barEl.style.width !== width) barEl.style.width = width;
@@ -8527,12 +8621,8 @@
     }
 
     _isMobileViewport() {
-      const vw =
-        this._bootInnerWidth !== undefined
-          ? this._bootInnerWidth
-          : typeof window !== 'undefined'
-            ? window.innerWidth
-            : 0;
+      const vw = this._atlasViewportWidth ?? this._bootInnerWidth ??
+        (typeof window !== 'undefined' ? window.innerWidth : 0);
       return typeof vw === 'number' && vw > 0 && vw <= 900;
     }
 
@@ -8670,7 +8760,7 @@
         this._typoDirty = true;
         return;
       }
-      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const vw = this._atlasViewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 1280);
       const zoomOnly = Boolean(
         opts &&
           typeof opts === 'object' &&
@@ -10109,7 +10199,7 @@
 
     _panToward(lng, lat) {
       const [tx, ty] = this.projector.toScreen(lng, lat);
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
+      const isMobile = this._isMobileViewport();
       const maxW = isMobile ? 290 : 380;
       const w = Math.min(this.camera.w, maxW);
       const h = w * (this.camera.h / this.camera.w);
@@ -10504,6 +10594,7 @@
         ) {
           pendingSearchData.push(this._ensureEnglishLocale());
         }
+        if (!this._fullSnapshotsLoaded && this.publicEras) pendingSearchData.push(this._ensureFullSnapshots());
         if (!this._isLoreDetailLoaded()) pendingSearchData.push(this._ensureLoreDetail());
         if (!this._isPersonLoaded()) pendingSearchData.push(this._ensurePerson());
         if (/[\u4e00-\u9fff]/.test(q) && !this._hasZhHant()) {
@@ -12062,7 +12153,27 @@
       search: (q) => app._queryQuickSearch(q),
     };
     app._registerWebMcpTools();
+    if (typeof window.dispatchEvent==='function' && typeof Event==='function')
+      window.dispatchEvent(new Event('jiangshan:atlas-ready'));
   };
-  HistoricalAtlasController._bootOnce = bootAtlasApp;
-  window.addEventListener('DOMContentLoaded', bootAtlasApp);
+  // A cached async script may be queued immediately behind DOMContentLoaded.
+  // Give its decoder one turn rather than laying out the same map twice.
+  // An unavailable or slow map must never block reading the biographies.
+  let awaitingMap = false;
+  function startAtlas() {
+    if (window.atlasApp || awaitingMap) return;
+    const first = window.JiangshanFirstMap;
+    if (!first?.ready || first.loaded) return bootAtlasApp();
+    awaitingMap = true;
+    const finish = () => {
+      if (!awaitingMap) return;
+      awaitingMap = false;
+      clearTimeout(timer);
+      bootAtlasApp();
+    };
+    const timer = setTimeout(finish, 32);
+    first.ready.then(finish, finish);
+  }
+  HistoricalAtlasController._bootOnce = startAtlas;
+  window.addEventListener('DOMContentLoaded', startAtlas);
 })();

@@ -14,21 +14,21 @@
         var i18n = document.createElement('link');
         i18n.rel = 'preload';
         i18n.as = 'script';
-        i18n.href = 'js/i18n_dict.js?v=23364ee7';
+        i18n.href = 'js/i18n_dict.js?v=4b8567db51';
         document.head.appendChild(i18n);
       }
       if (/[?&](?:person|event|journey)=/.test(location.search)) {
         var ps = document.createElement('link');
         ps.rel = 'preload';
         ps.as = 'script';
-        ps.href = 'js/atlas_person.js?v=0e237184';
+        ps.href = 'js/atlas_person.js?v=fe9f41dd32';
         document.head.appendChild(ps);
       }
       if (/[?&](?:place|lng|trace|quiz)=/.test(location.search)) {
         var gs = document.createElement('link');
         gs.rel = 'preload';
         gs.as = 'script';
-        gs.href = 'js/atlas_genealogy.js?v=071dbf71';
+        gs.href = 'js/atlas_genealogy.js?v=6999714eba';
         document.head.appendChild(gs);
       }
       if (!/[?&](year|place|lng|person|event|journey|trace|q)=/.test(location.search)) {
@@ -36,9 +36,10 @@
         var relief = document.createElement('link');
         relief.rel = 'preload';
         relief.as = 'image';
-        relief.href = 'assets/terrain_relief.webp';
+        relief.id = 'atlas-relief-preload';
+        relief.href = 'assets/terrain_relief.webp?v=65919c811d';
         if (window.innerWidth > 0 && window.innerWidth <= 900) {
-          relief.href = 'assets/terrain_relief_mobile.webp';
+          relief.href = 'assets/terrain_relief_mobile.webp?v=a0cd2245ce';
         }
         document.head.appendChild(relief);
         return;
@@ -76,17 +77,40 @@
       }, true);
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=202c6ad9" />
-  <script defer src="js/china_geo_data.js?v=aa50363b"></script>
-  <script defer src="js/atlas_boot.js?v=cc9334f7"></script>
-  <script defer src="js/map_data.js?v=0c78de31"></script>
-  <script defer src="js/lore_core.js?v=d272521e"></script>
-  <script type="module" src="js/people_origins.js?v=b85ed42a5c"></script>
+  <script id="reader-map-routes">
+    window.JIANGSHAN_MAP_CHUNKS = {"zhanguo":[-403,"b446dd5b39"],"qin":[-221,"95a8bcfa4d"],"xihan":[-202,"a98a42f21b"],"donghan":[25,"f4043d6819"],"sanguo":[220,"d3c0c4806c"],"xijin":[280,"ca705f2ad1"],"dongjin":[317,"d6b3dad538"],"nanbei":[420,"42ac36c121"],"sui":[581,"d6b63cf28b"],"tang":[618,"9c60a8ac6e"],"wudai":[907,"e4282ee144"],"beisong":[960,"8e5d0af713"],"nansong":[1127,"06d9efca95"],"yuan":[1279,"bb3c277d4c"],"ming":[1368,"940c322821"],"qing":[1644,"0696dce242"],"roc":[1912,"17364346b5"],"prc":[1949,"64e7620877"]};
+    (function () {
+      var year = new URLSearchParams(location.search).get('year');
+      if (!/^-?[0-9]+$/.test(year) || !Number(year)) return;
+      var routes = window.JIANGSHAN_MAP_CHUNKS;
+      var key = Object.keys(routes).reverse().find(function (k) {return Number(year) >= routes[k][0];});
+      if (!key || Number(year) === -403) return;
+      // The self-contained decoder merges into the same dictionary as the
+      // seed, in either order. Decode a shared link's map before the atlas
+      // lays out its labels, without holding up the reader on a slow link.
+      var src = 'js/snapshots/' + key + '.js?v=' + routes[key][1];
+      var first = window.JiangshanFirstMap = {key: key, src: src};
+      first.ready = new Promise(function (done) {
+        var tag = document.createElement('script');
+        tag.async = true;
+        tag.fetchPriority = 'high';
+        tag.onload = function () { first.loaded = true; done(); };
+        tag.onerror = function () { tag.remove(); done(); };
+        tag.src = src;
+        document.head.appendChild(tag);
+      });
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=202c6ad9a7" />
+  <script defer src="js/china_geo_data.js?v=96d718aeda"></script>
+  <script defer src="js/atlas_boot.js?v=00e45d7201"></script>
+  <script defer src="js/map_data.js?v=45c421d3ea"></script>
+  <script defer src="js/lore_core.js?v=4f0696fb4e"></script>
+  <script type="module" src="js/people_origins.js?v=4b560ca72b"></script>
   <script type="module" src="js/people_early.js?v=03776c2cbb"></script>
-  <script defer src="js/atlas_snapshots.js?v=106cbbc496"></script>
-  <script defer id="atlas-app-script" src="js/app.js?v=5f4f6904" data-v-snapshots="41592b53" data-v-i18n="23364ee7" data-v-lore="6ccbf6be" data-v-pinyin="06a31804" data-v-hant="2c1b6c8b" data-v-quiz="58cf1453" data-v-quiz-poster="ed70d460" data-v-narrator="d9f546a1" data-v-sources="eb2b85be" data-v-person="0e237184" data-v-genealogy="071dbf71" data-v-feedback="17f36ed6"></script>
-  <script defer src="js/atlas_search.js?v=69a81420"></script>
-  <script defer src="js/atlas_api.js?v=dede4e5f"></script>
+  <script defer id="atlas-app-script" src="js/app.js?v=187d515f68" data-v-snapshots="007ee1040a" data-v-i18n="4b8567db51" data-v-lore="f86810e2e1" data-v-pinyin="eed9894376" data-v-hant="92035bd73f" data-v-quiz="9997602769" data-v-quiz-poster="0015952c6b" data-v-narrator="73d02113d4" data-v-sources="605d41e065" data-v-person="fe9f41dd32" data-v-genealogy="6999714eba" data-v-feedback="868c0c942f"></script>
+  <script defer src="js/atlas_search.js?v=0d3b9f16ea"></script>
+  <script defer src="js/atlas_api.js?v=55f00c5abd"></script>
   <meta name="description" id="meta-description" content="交互式中国历史地图时间轴（约前1600年商代至现代，前403年以前为遗址与古都示意）：浏览18个朝代200+多阶段历史疆域、州郡道省政区、黄河改道水系、历代古城古今地名对照（点地溯源）、天下名关与青史人物行迹，支持现代省界对照、古地名挑战与简繁中英三语。" />
   <meta name="keywords" content="江山时序,江山时序历史地图,中国历史地图,历史地图时间轴,历代疆域变迁,中国历代地图,古今地名对照,政区沿革查询,点地溯源,古诗词路线地图,战国七雄地图,秦朝郡县地图,西汉地图,西域都护府,三国地图,东晋十六国地图,南北朝地图,唐朝地图,五代十国地图,燕云十六州,北宋地图,南宋地图,大理国地图,元朝行省地图,明朝地图,清朝地图,名关雄隘,函谷关,潼关,剑门关,雁门关,玉门关,山海关,张骞出使西域路线,诸葛亮北伐路线,玄奘西行路线,李白壮游路线,杜甫闻官军收河南河北路线,苏轼贬谪路线,文天祥过零丁洋路线,王阳明行迹,长平之战地图,赤壁之战地图,淝水之战地图,Historical Atlas of China,Chinese History Map Timeline,Jiangshan Atlas" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -128,14 +152,49 @@
   <link data-font-href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%20%26%27CDEFHJKMNPQRSTWYabcdefghilmnoprstuvxy%C2%B7%E4%B8%89%E4%B8%9C%E4%B8%AD%E4%BA%94%E4%BA%BA%E4%BB%A3%E4%BE%AF%E5%85%83%E5%85%AD%E5%85%B1%E5%8C%97%E5%8D%81%E5%8D%8E%E5%8D%97%E5%8D%9A%E5%8F%A4%E5%91%A8%E5%92%8C%E5%94%90%E5%95%86%E5%9B%BD%E5%9D%80%E5%A4%A7%E5%AD%A6%E5%AE%8B%E5%B1%B1%E5%BA%8F%E5%BF%97%E6%88%98%E6%96%87%E6%96%B0%E6%97%B6%E6%98%8E%E6%99%8B%E6%9C%9D%E6%B0%91%E6%B1%89%E6%B1%9F%E6%B8%85%E7%89%A9%E7%94%B0%E7%A7%A6%E8%80%83%E8%A5%BF%E9%81%97%E9%99%A2%E9%9A%8B%E9%A9%AC&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
 
-<link rel="stylesheet" href="css/people.css?v=daa928221d">
-  <link rel="modulepreload" href="js/people_life_story.js?v=1598f6f7c1" />
+<link rel="stylesheet" href="css/people.css?v=94457fb2cc">
+  <link rel="modulepreload" href="js/people_life_story.js?v=4ec6165cd4" />
   <link rel="modulepreload" href="js/people_journey.js?v=17e444580c" />
   <link rel="modulepreload" href="js/people_year.js?v=eede4692cd" />
-  <link rel="modulepreload" href="js/people_loader.js?v=125c65baf9" />
-  <link rel="modulepreload" href="js/people_timeline.js?v=5b62fbf702" />
-  <link id="people-directory" rel="preload" href="data/people/reader/index.json?v=8762606719" as="fetch" crossorigin />
-  <script async type="module" src="js/people_encyclopedia.js?v=673f85dcd8"></script>
+  <link rel="modulepreload" href="js/people_loader.js?v=2adea1b085" />
+  <link rel="modulepreload" href="js/people_timeline.js?v=1e9ac1e6f6" />
+  <link rel="modulepreload" href="js/people_folio.js?v=ca665e91b3" />
+  <link rel="modulepreload" href="js/people_map_notes.js?v=a27ee38db5" />
+  <link rel="modulepreload" href="js/people_readings.js?v=63a4946f28" />
+  <meta id="people-directory" content="data/people/reader/guide.json?v=5f4bf5a7be" data-complete="data/people/reader/index.json?v=4d96ead794" />
+  <script id="reader-captions">
+    (function () {
+      // Consume the very same response on WebKit and Chromium.
+      const pool = window.JiangshanFirstPage = new Map();
+      function start(file) {
+        const url = new URL(file, document.baseURI).href;
+        const controller = new AbortController();
+        const timer = setTimeout(()=>controller.abort(), 30000);
+        const response = fetch(url, {signal:controller.signal,priority:"high"});
+        response.catch(()=>{});
+        pool.set(url, {controller,timer,response});
+      }
+      start(document.getElementById("people-directory").content);
+      const args = new URLSearchParams(location.search);
+      if (args.has("bio")) {
+        const id = args.get("bio"), parts = {"10":["941bdfab10b3","gaoshi","qiansanqiang","wangyun","ref_f0f972af5fc8","ref_fbbabe2f08d4","ref_e90b229da890","zhangyichao","cao_gui"],"11":["653f31bc08cb","zhangqian","suzhe","ref_b4fed4c65f3f"],"12":["0e2ce61e816a","simaqian","wentingyun","yufan","chengpu","ref_9f610188fb91","chu_zhuang"],"13":["c0d9744701d8","ma_hou_han"],"14":["28238b4f05f3","suqin","xuanzang","ref_f8784fde2946","zhong_yong_wu"],"15":["2397e835d4eb","guanzhong","yang_shen_shengan"],"16":["426e04e6b715","sunzhongshan"],"17":["ccabcc51af3b","yanghu","liaohua","ref_791608d12f2b","fei_zi"],"18":["4a2793e4dc49","zhangyi","zhang_zhongjing","licunxu","chairong","zhudi","ref_1b8696ff6d11","shi_qiang"],"19":["bd181a282c45","ref_0f44c93d621d"],"20":["644e5974f845","yangjian","lu_jia","ji_zhong_zheng"],"22":["abb1974c09bc","zhangzhao","ref_e6338f7a0b9b"],"23":["216c76af2c06","yaochong","ref_b323a0a99160","ref_3259340d90b0"],"24":["743f1df3c019","ref_1c1788f7947a","ref_ecf76c82cd68","ref_1de5abfb9d7e","zao_fu","zhou_hui"],"25":["5277704836d3","nurhaci","ref_4adb9150cb67","zi_yu"],"26":["6d5b0de095cd","hanwudi","chen_ziang","hong_rengan","luji","wu_yi","yin_jifu"],"27":["2de927c17ca5","kublaikhan","ref_67a7ff3c82e7","zhao_chongguo","deng_sui","jing_ke"],"28":["1e86b56ade4a","sima_yan","weiyan","guojia","ref_a3f0ea86a783","ref_1ada688c74c0","zhao_she"],"29":["d5dd10184adb","ref_1e4750b3cdb1","cixi","zhu_yunming","bai_lixi","wei_jiang_jin"],"30":["a5d17ccf50fb","lianpo","tangxuanzong","anqingxu","yu_rang"],"31":["e6390ce1173f","he_zhu","ref_dde64cb255b5","shi_you"],"32":["6914168d7e2b","ref_123009cae4c0","zhuo_wenjun"],"33":["3be5db1c530e","xuchu","liu_bingzhong"],"35":["1b1d9dc7038f","ref_b6f72af00992","mao_sui","zhou_taibo"],"36":["380cc19b7b8c","caohuan","feiyi","jiangwei","ref_bbf2ef165912","ref_e8f42434dba0","dong_hu","pei_du"],"38":["9220e789b359","chenlin","ref_229429ad86cd","zheng_li_gong","tai_si_zhou","bi_gan"],"39":["fcfd27914722","jiangwan","ref_66f8e0379257","ref_655cacbf63c0","zhang_lei_keshan","yan_zhao"],"40":["7ea6343b0245","dufu","wangwei","fengdao","zhongyao","ref_339585ae21f0","ref_deffe9249bb6"],"41":["51af10dd4d44","linzexu","yeluabaoji","hairui","ref_41e63b8d0a44","xu_mu"],"42":["a024db63182c","zengguofan","zhaoyun","ref_5ab05f41b82d","mi_fu","zhong_ding"],"43":["59560c9fc64c","wangdao","gaohuan","xu_guangqi","maliang","zhangyi_shu","ref_e3c4cddb1d6f","zhou_jing_a","zhou_dao"],"44":["92691ca7740b","zhang_shijie","jian_shu"],"45":["ab4fe60306dd","lisi","bianque","liufeng","kongrong","ref_2fe5118b187e","zenggong","zhang_ruoxu","shang_wairen","gao_gong","bo_yi"],"46":["d89d24bc6f01","ref_00bdacd960f7","zhao_mingcheng"],"47":["9f8961a36ff5","zhou_xiao","zhou_zhuang","zhou_jing_b"],"48":["b926b85fcd49","tang_xianzu","lu_xiufu","zu_ji","zhou_ping"],"49":["626487c1acb2","taoyuanming","hanwendi","zheng_guangzu","shang_yongji"],"50":["1928e5f125a2","pan_geng","censhen","hanyu","liuyu_han","ref_9e2061541e5b"],"51":["8eab8be84807","luzhi","wanyanguda","wei_yuan","ref_53600534a120","fu_chai","li_gonglin","di_xin"],"52":["13d37181a78e","ying_kaoshu"],"53":["94f69a10f70b","caozhang","dongzhuo","ref_220c753366a7","zi_chan"],"54":["42f992d395cb","xie_lingyun","yudayou","jin_wen","xiang_xu","lv_zuqian"],"55":["e494739bf609","cailun","wangping","cai_ze"],"56":["1143b94b8385","zuosi","ganning","ref_961ed6158e71","yan_gaoqing","tai_wu"],"57":["0420e70f4e40","ref_2f42cae1c012"],"58":["8a7a9a9ca6c5","zhuxi","ref_30f2ef3ef8f5","wangben"],"59":["d6f600a46237","wangxizhi","jia_yi","ref_c1770c612285","ref_e03401480752","ref_ce71dd6114ce"],"60":["1cd9396614ed","ref_270bbe4bbac8"],"61":["3549c4ed1e28","lufan","ref_47dc001f3352","shang_waibing","zhuan_zhu","lu_huan_gong"],"62":["020fe6991064","liyuanhao","taoqian","li_ke_wei"],"63":["2a743c2ce1c4","hejin","guo_shoujing","ref_eb382a6e25be","ref_bf8a082208fc","ref_e37135481840","ref_e28380320bff"],"64":["45fcefcaec0e","luji_poet","zuozongtang","zhou_yafu"],"65":["db8ffb36bdfe","luyou","xunyou","simashi","ref_2161f3091c56","qiao_younger","xinling_jun","zhou_kuang"],"66":["a2045544c635","qinguan","huangtaiji","handang","ref_384d13b19f2f","chenyouliang","di_qing"],"67":["b4ed9d0f583f","lidaoyuan","ref_437b8da60add","ref_7d8be0832c50","ref_5fb66b828082"],"68":["54bdd678549e","xue_tao"],"69":["518d1bca74eb","xiaohe","huang_zongxi","ref_123aea3094cb","ref_80e53adc741f"],"70":["6c59f994ff25","xuyou","ref_8eef22147236","ref_f2fbca344d84","ref_2dc57daa5f90","ref_078cefc9f62b","gongzi_jiu","zhao_xiangzi"],"71":["febacfa75c17","hanfeizi","jikang","huangfusong","luozbinwang","machao","ref_0d05f98c09c0"],"72":["bdd5d4e4a659","zhou_wuwang","wang_zhen_agri","guyong"],"73":["240a1a0d9f37","kongzi","ji_zha"],"74":["96ce1f420e4f","ref_af1b8f332fe9","ref_219ebe08da69","ref_33518ed05236","li_bian","zhou_cheng"],"75":["53d4ba048b72","huaxin","ref_550f8562f445","ref_b0c74c141839","liu_caichun","he_lv"],"76":["ba1668b3c4ec","wanglang","jie_jin","fengsheng"],"77":["3508e97bf237","huanwen","xiexuan","chengong","zhengchenggong"],"78":["9178fa09b2dc","xiaowendi","lishimin","zhang_yuangan","ref_aac15cd086fc"],"79":["12dc3e000830","sima_xiangru","caopi","tian_ji"],"80":["d580ac39cb3e","genghiskhan","liu_ji","ref_459bbc8c3ad6","ref_ea834e1bf06f","weixiaokuan","shang_zhongren"],"81":["c23d29570c41","lusu","ref_c5d6d642b227","ref_7da15b387b15","zi_gong"],"82":["041518cb8324","gu_yanwu","ref_ab8581e92a91","ref_0e0b0c26e75a","ref_67a6a890513e","lanyu","qin_xiang_early"],"83":["6b3df8034f1f","wangjian"],"84":["4f2c6ed32342","ref_e11b5b6f6069","wei_zi_qi"],"85":["ee96871c6221","wangyangming","jian_yong","ref_692ddb5bddb7","ref_727bfad60c59","ji_gong"],"86":["f49be394d49a","zhoutai","sunhao","ref_9936e9df21d7","gao_qi_qingqiu"],"87":["2c8df4437392","hanxin","zhang_jiuling","caorui","ref_c369e5e6ee91","shi_kuang"],"88":["6f181d9cc54f","jiumoluoshi"],"89":["11fad15ad230","shang_tang","zhou_bangyan","ref_37cbedd4afe4","ref_385cbd1c4523","ref_5e979a2bac0c","doujiande"],"90":["e68a2a0eb404","ref_60fbf508f718","ref_5813aba8b75c","tian_dan"],"91":["3841b253435c","xiahouyuan"],"92":["ec8fe7a0621e","zhangsun_wuji","zhou_kang"],"93":["9d218d0e4e6f","zhouenlai","maozedong","zhangjiao","lvbu","huangchao"],"94":["d0514bb32a29","xiaotong","ref_99ffa4994553"],"95":["93ec18835e60","yanzhenqing","lumeng"],"96":["d6e1b385a717","sunliang","xu_shu"],"97":["b07617868fa8","pangde","ref_4cc9dac02656"],"98":["41f2fafe99c3","weiqing","ref_6f4cecee0363","ref_b32bfaf97e1d"],"99":["f7f58b5a3d20","gui_youguang","lu_zhaolin"],"a9":["baf8bdcce110","mengzi","hu_yan"],"fa":["2e5ebe0a2573","shangyang","yan_jidao","zhanglu","ref_2cb8a1302af3","ref_8928071b7a73"],"f1":["287a8995d352","quyuan","wu_wenying","ref_8abbf03b7a18","lizicheng","dou_xian","zhou_si"],"4d":["cc429241c2bb","qinshihuang","xiangyu","luxun_writer","ref_2f2390c99c71","wangsun_man"],"5a":["b537e715d86e","caocao","qianlong","ref_35dfc0f8ebc0","ref_57a11be07959","liuyao"],"cc":["733b43aefca6","zhugeliang","fangxuanling"],"b8":["d18bf4a142b9","xiean","yongzheng","cao_xueqin","ref_ec977000b4f8"],"f4":["013b2e03723e","wuzetian","ref_e64b0300d41d"],"ba":["bfa7a8de7243","libai","qianxuesen","ref_920531dd9a62"],"da":["eeec890cc602","baijuyi","liuzhang","ref_052d77dc11d1","ref_c27a49831a93","tao_hongjing","jin_jing","qi_xiang_gong"],"1d":["59770a756564","liyu_nt","ref_56c4627b7768","jia_dao","zhang_xu","bi_sheng","han_gonglian"],"ea":["54e7f0e6cdd4","fanzhongyan","mozi","shang_yangjia","lu_yin","bi_gong_zhou","zhou_gongwang"],"3c":["ab2ab27a9555","wanganshi","menghaoran","ref_988e7eb8db13","xiao_xin"],"cf":["4d28c23a0157","sushi","ref_7f047d79c0a7","xiang_bo","shang_wojia","fang_xiaoru"],"09":["b9965091f2e7","liqingzhao","zhu_wen","ref_4af7e3739330","ref_623a47ec1e69","wencheng_princess"],"c7":["d47690eab866","yuefei","ref_649b224117ac","zhou_zhending"],"1a":["10866d9b20f0","xinqiji","sun_jian","ref_fbbe1d3793a9"],"7a":["ac832104b4ca","wentianxiang","sunxiu","yang_jiong","ruan_xian","lu_jiuyuan"],"1e":["3c5998532c3c","zhuyuanzhang","chenliang","qiaozhou","manchong","ref_790eb052a9a2","ref_b7bf5b3896a8","chu_gong_wang"],"ee":["40280ac07707","zhenghe","zheng_banqiao","zhanghe"],"c2":["3b19556a94aa","yuqian","kouzhun","dingfeng","ref_430437c65078","ref_6f951f358c23","xie_daoyun","zu_geng"],"9d":["9f570a6aa220","qijiguang","ref_c5b1eef41ce2","yan_dan","cai_shu"],"c6":["238b24a7b35b","zhangjuzheng","jiangshang","caofang","jushou","ref_47cd5ba8c7be","ref_711a8162f40b","zhou_you"],"1b":["f37294f791d5","yiyin","sunwu","dongzhongshu","huzongxian","ref_4d43a0e538a0"],"ef":["c4047043399f","zhou_wenwang","mayuan","wang_fuzhi","ref_fc2347a08a22","shang_zuding","jie_zhitui","zi_fan_chu"],"c4":["456bd9e90302","zhougong","zhangliang","wangchangling","liyan","ref_6c57af2fee43","lu_zhonglian"],"2d":["f0d396657ed1","yanying","caozhen","zhugejin","zhuhuan","ref_a8899ba5a791","ref_ac995f8d1b1f","qinxiaogong","pingyang_princess","wu_qi","pingyuan_jun"],"bf":["c8965bad064e","laozi","caiyan","ref_294f5bd84a85","ref_e03ab9652e06"],"0f":["a0f5f0044a0b","wuzixu","xiahoudun","ref_85bdbc18ac43","ref_036824c67bdf"],"6d":["cd855a0641d0","goujian","zhuran","jianzhen","wu_geng"],"e2":["2d476efc4580","fanli","lianghongyu","zhou_li"],"b6":["21b3427b6e14","zhuangzi","fujian","yong_ji_zheng","shu_qi"],"b2":["7df4ce4cb0bf","xunzi","caoxiu","ref_a12a873ac884","liuyuan","cheng_yi"],"03":["78fa59861616","sunbin","guoziyi","ref_fc85211b71b8","yuan_haowen"],"f5":["ea10fb215325","baiqi","xuhuang","ref_1aed5078fb9a","ref_2320ac6e2065","ref_ad328c488050","ref_f958bea08295","ref_3aba490502d2"],"4e":["67b4eb71f2cb","limu","ref_31d5b26613e6","anlushan","qi_huan"],"d7":["e1c85196c903","linxiangru","zhanghan","wu_jiang","ran_you","luan_shu_jin"],"dd":["7ab6efb1dc66","lubuwei","xiaoyan","sunshu_ao"],"d5":["0a1b6d96cb92","mengtian","zhengxuan","zhaogao","shang_taigeng","gong_shu_duan","ji_zi"],"e6":["16c418871be0","chensheng","bao_zhao","hanshizhong","shang_xiaojia","li_yuan_chu"],"f7":["ef24b5e3edcf","liubang","liuyu","yujin","ref_144d8cf67460","ref_05570b69a969","ref_b0929614796a","zhou_mu"],"02":["342d809a43a4","chenping","ref_5f3d68e99d39","fan_kuai"],"bd":["765e498a661a","lvhou","ying_yang_jianan"],"b4":["8849f71b0237","hanjingdi","zhangheng","dumu","sushunqin","wangshifu","fazheng","ref_118feb45f286","qiao_elder","xin_yumi","lin_xin","zhou_huan"],"ec":["dce4dfdcd441","huoqubing","ref_8fb7c0029ce2"],"cb":["cf1975a4677b","suwu","ref_43b6f1b4fdfb"],"2c":["bf9c2b8617ad","ban_gu","guanhanqing","ref_ace6072bfab1","zhou_zhao"],"4b":["e6b2192f6087","banzhao","ref_e803c3286c00","ref_af2c981c1704"],"a3":["ed2f4c54bb96","liuxiu","wangjun_jin","he_zhizhang","fanchengda","ref_24e3373fb5f5","ref_4c6cbdbccaa9","ref_23d620d3fd0f","shu_xiang","zhou_dunyi"],"7e":["3d4af8ce628c","banchao","zhang_xian","chengyu","xiang_xiu","zheng_zhao_gong"],"e0":["9ea1c19f402b","wangmang","weizheng","qi_xi_jin"],"a7":["ad9a9a6e8a0f","huoguang","jia_sixie"],"2b":["2aa2804d5f77","liguang","dengzhi","gu_gong_danfu"],"e1":["29ac89cbc939","dongfangshuo","caiyong","ref_ec22b1b917cc"],"c1":["82b6a715b91a","caomao","ref_1415ea2b4d67","wang_zhen_eunuch"],"5b":["e7443680a862","duruhui","ref_4f608573e7ac","ref_72404174229a","chao_buzhi","bao_si"],"a6":["e94a87c820a2","songjing","dianwei"],"06":["cf06aa843d1d","duyu","tianfeng","yu_da_yu_ding"],"e9":["6fe016e13ee0","ruanji"],"8e":["349417d3af64","zuti","kanze","ref_22aa7ff3a0b2","xiong_qu"],"a8":["93df540a7d05","liukun","dengjiaxian","ref_6a4868706601"],"4c":["6685a4f34beb","wangmeng","dengai","ref_fa4069f562b6","zeng_shen","zhao_mu_gong"],"9a":["65905a96cbb7","zuchongzhi","ref_e33d1227e0e6","shile","wang_xianzhi"],"be":["2dc03aaae8a4","yuwentai","lishangyin","yeluchucai","pangtong","ref_bd97d5d45f2d","ref_116e210cf1b6","bai_pu","dugu_qieluo"],"af":["a166c9ed0ff6","chen_baxian","baozheng","lejin","ref_e0196112f1f5","han_qi","xu_jie","zhao_kuo"],"01":["59581746ed6a","yangguang","ref_3042726dee81","ref_01f67cf0dc67"],"ca":["33fd37d6c287","li_yuan","caohong","ref_a62f76a7aa46","ref_3109c80d09f5","shang_zuxin"],"3f":["3494dd293378","lijing","ref_67b3e40ee20c"],"5d":["dbbe7ef40531","direnjie","yuanzhen","buzhi","qin_liangyu"],"3d":["0e36b8dbf39e","liuzongyuan","ref_dd717d0a3707","yao_guangxiao","zhou_yuan"],"0c":["d5a87fc4283d","liuyuxi","ref_b5b768483a39","gu_kaizhi"],"bb":["d090b6f7ff48","lihe","lihongzhang","zhangsun_empress","xu_heng"],"c5":["ee4db86e367a","bai_xingjian","ref_420c74100b81","zhangshicheng"],"fe":["fd8b89b84ddd","zhang_xiaoxiang","mizhu","zhanghong","sun_furen"],"8d":["4d09025c0d77","jiang_jie","liu_yong","simazhao","ref_006639f734df","chao_cuo"],"de":["21499ce41536","tang_yin","zhangliao","huanggai","ref_e52cfb8a6a14","ref_ad870c2a8ba5","fu_yue"],"d0":["abf37ccad950","wen_zhengming","ref_0676a485425e","wang_rong_jin"],"2f":["f171c918e6f7","xu_wei","zhao_mengfu","ref_6bc1c04518cc","ref_991e1c3e53a4","li_ling"],"0e":["a0f3975eac66","yuan_hongdao","ref_5a021328cfdf","ref_e7a53b3b0d31","yixing"],"cd":["9d3d79c1ecaf","zhang_dai","wang_bo","guanyu","zhangfei","ref_69a2efdac608","wang_zhaojun","chu_zhao"],"eb":["9ac92af9720e","qiu_jin","zhao_dun","li_chunfeng"],"4a":["cc62b27a1b12","lisiguang","jiang_kui","jiaxu","ref_559d6ee98a21","yu_xuanji"],"f0":["6e2a2e11e9a1","zhukezhen","ref_bb920795a2a7","ref_62f74e6019e1","zu_jia"],"e4":["33172f2bede9","dengxiaoping","simayi","ref_52d274af2c34","ref_5331071c13bf","wangshichong"],"8b":["79005ea4207d","shenpei","taishici","ref_8fb0fe2cba82"],"f8":["f0ab407be5d8","caoang","huangtingjian","li_shizhen","feng_taihou","shang_woding","ximen_bao"],"9f":["12350c83dd46","caochong","lidian","chen_tai","ref_1129f4b1fcbd","ref_b11bebbb4f57","ref_e586a38fc4e9"],"e5":["6ac29f8888b8","li_bing","ref_c73c0f0f8bb4","houjunji","chang_hui","zhou_jian"],"bc":["c7b19ee5b011","sun_simiao","ref_6993092a2b77","li_jing_nt"],"8a":["1e2e17b4b4e8","yan_shu"],"c9":["e95e822edbd7","nalanxingde","xuda","xu_zhenqing","zi_lu"],"6f":["64728af4995c","qianliu","haozhao","ref_6917df18faf0","zhou_yi_a"],"04":["ff62900f1ef1","zhaokuangyin","ref_805535d5702b","ref_0e67f2ebd39a","fan_zeng","qin_mu","cheng_hao","zhou_ai"],"e8":["1f2be5d025c5","ouyangxiu","ref_d1ac565e31dd","li_guangbi","shen_zhou"],"3b":["e98044eb24e0","simaguang","wangcan","ref_e574bd0e9870","ban_jieyu","ricci","wen_ding"],"9c":["b635c27c1f62","shenkuo","huangzhong","ref_7d0d1ed3c5e0","ref_fe57e9b3eba9","zhou_ji_li","xiao_yi","kang_shu"],"7f":["b3a919a5c4e6","yangwanli","ref_13cc5bf68845","bao_shuya","xia_yuanji"],"b7":["ec6f1322d474","qiu_chuji","ref_cd6548e4f1af","ranmin"],"0d":["c02201c999a4","ma_zhiyuan","ref_cdb75d2d33d5","fan_ju"],"08":["9d99e8d6e813","song_lian","ref_3b94d25b83c8","qu_wan"],"5e":["6360c740f519","changyuchun","ref_1cd8537ee8a5","fuhao"],"aa":["b8a94952de84","xuxiake","gan_ying","li_ji_jin","mi_kang_gong","hong_yao"],"3e":["962df485c3ff","song_yingxing","ref_56610feee6bb","zhi_bo"],"fb":["ce6b6cddea0f","yuanchonghuan","lukang","ref_3427ea6d7267","ref_a529e0437856","su_xun","kang_ding"],"5f":["85c672c969a8","kangxi","di_yi"],"a0":["49065f15fd19","pu_songling","ref_f4399df90fcb","ref_db4e298fa01f"],"07":["ec75bd9ae148","yuan_mei","sunquan","gongsunzan"],"e3":["5a795add465c","hongxiuquan","zhugeke","shan_tao"],"ae":["d6af61ba0e8b","liubei","ref_8d5e4e857e41","ref_c9ca316b98d4","wang_xun","wei_hui","zhao_gong_shi","zhou_xuan"],"ff":["22698308a83d","liushan"],"8c":["4aaa88182981","masu","ref_4f6784201418","yin_lihua","wei_wenhou","tai_jiang_zhou"],"d8":["983c15658494","dongyun","ref_4b25c3359e08","ref_e8f72397f118","liu_changqing"],"c3":["fdf3dfe12390","zhangni","ref_d282a8d82727"],"d3":["ec2e42485541","caozhi","ref_60906f25a3af","ref_56721df76094"],"7b":["16480f5861ab","caoren","chenqun","chenshou","ref_2156fc3dd292","mi_mu"],"ad":["f262efe1f4a4","caoshuang","ref_ee5286780c8f","zhu_zhiwu","xu_youzhen"],"8f":["2c81070f2016","xunyu","ref_bb29c261ae54","ref_8ba851d6bc8d","zuo_fen"],"9e":["c4bf94e38a27","liuye","ref_4b5054ff5b62","fuyoude","murongchui","shen_baoxu"],"a2":["7900edd0dd07","zhonghui","ref_efc539bbc2c3","wen_zhong","zheng_huan"],"d2":["8ab8ec5a4a77","sunce","ref_2dfb7b7ba268","juqumengxun"],"a1":["56a06f947844","zhouyu","ref_722cac562063","ref_08457f1ac5b1"],"00":["76739eb0177f","luxun","ref_6c6fdb459569","qi_ai_gong","zhou_xiang","zhou_qing"],"db":["14e4d8d6d996","lingtong"],"d6":["0bacf65a4a1c","xusheng","marcopolo","ruan_yu_jianan","li_ye_jilan"],"4f":["1062b03f5f22","heqi","ref_1792bad84191"],"9b":["03a63a7da540","yuanshao"],"b1":["9ef04b6f89f8","yuanshu","shen_sheng","chabi","wang_shizhen"],"3a":["07bfc16eebf4","liubiao","ref_a38eb6dafd36"],"d4":["45048c8940d6","huatuo","ref_d09e469de17e","tian_wen"],"a4":["5f64aba1eafa","bian_shi","zhen_shi","ref_0173c7d114e5","ref_19f854f2ec24","shang_nangeng"],"f2":["e217b8390b4e","ref_a632bedd1cd7","ref_92c7fc2f8aba","gongsunshu","hua_yuan_song"],"df":["2011c200999d","ref_e3be09b0aa17","ref_180b2b7a4488","ref_528fb5a04c18","zhu_shuzhen","wang_zhihuan","wen_jiang_lu"],"f6":["1929911eb47a","ref_896b503f558d","ref_a36ac4c1ad8e","wu_ding"],"ed":["72eaeb009840","ref_006d1fb83d2a","ref_d7acb1f4e85b","ref_344ac8d6b527","jin_xian"],"5c":["4c9336ea6c4a","ref_376c54c982df","ref_479d9f588acd","ref_242bdff01c0e","zi_xia"],"1f":["53cd44a4a48d","ref_6f442ce4af21"],"d1":["989c1f63db54","ref_c64ba2aef53d","ref_75bd01aa5cfa"],"7c":["a615480fa80b","ref_fc868eaea075","tai_jia"],"b0":["0c928a4369e4","ref_12c14c6bd028","zhou_ling"],"dc":["934b83007865","ref_f5054cadb7b7","meng_jiao","tai_ren_zhou","zhou_yi_b"],"f9":["c01432144922","ref_bf60ffb9918b","zhang_yanghao"],"e7":["f906207343ab","ref_c6efd49d60b7","zhou_bo"],"b3":["5ba8392a911f","ref_d1739b369c1a","zhaotuo","zheng_wu","zu_yi"],"ac":["f71b97887ac8","ref_a50e80cedc04","ref_1cfba8ff9f76","mengming","he_dan_jia","zhou_xi","zhou_ding"],"fd":["221b8777d8ef","ref_170a02b180bd","su_song"],"f3":["70aad1fc4dd8","ref_511d5c6bcca2","ref_97c9acaa7555","songzanganbu","chunshen_jun"],"0b":["c9cfff58c1f2","ref_b3e445b0640a","shangguan_waner"],"7d":["3b61481ba2c2","ref_90e5d95f24f0","qinhui","guan_shu"],"b9":["f58fd94f7ef3","ref_dc5eb92fa0f0"],"6c":["e7b9749a938e","ref_ad69e7a31063"],"05":["37f815f2c127","liu_ling","xue_rengui","bao_rong"],"fc":["b8a44281d9cc","xu_gan_jianan","lu_yu_tea","yue_yi"],"ce":["ce564006596e","liu_zhen_jianan","yan_hui","yi_zhi"],"d9":["54915005d726","zheng_zhuang","jin_dao_gong"],"0a":["d5789e665e48","lu_zhuang","song_ci","zhong_shanfu"],"ab":["69502aff9add","xun_linfu","pang_juan"],"2e":["8bc730a985df","jin_li_gong"],"1c":["e963056aee41","xi_zhi_jin"],"2a":["c9a3db2a145e","yang_shiqi"],"6a":["97204e4cb193","zu_gengzhi"],"c0":["0649e579096f","zhou_kao"]};
+        for (const part in parts) if (parts[part].includes(id,1)) {
+          start("data/people/reader/"+part+".json?v="+parts[part][0]); break;
+        }
+        return;
+      }
+      if (args.get("read")==="1") start("data/people/reader/notes.json?v=92d1d2704d53");
+      const year = Number(args.get("year") || -1600);
+      if (!Number.isInteger(year) || !year || args.has("period") || args.has("place") || args.has("event") || args.has("person") || args.has("trace")) return;
+      const bands = [[2010,[]],[1696,[10]],[1612,[9,10]],[1330,[9]],[1271,[8,9]],[1102,[8]],[1032,[7,8]],[782,[7]],[705,[6,7]],[550,[6]],[501,[5,6]],[301,[5]],[253,[4,5]],[232,[3,4,5]],[188,[3,4]],[-51,[3]],[-100,[2,3]],[-403,[2]],[-441,[1,2]],[-700,[1]],[-743,[0,1]],[-1600,[0]]];
+      const versions = ["9a34278ab704","0e0d8778aa6e","349b6b3c3975","68c0e5a040c1","fb4d788b86b0","8e57110c30ab","972dd0b87c97","42f2ca2ea2ee","c547190a2e35","b277fb17b2b6","f3cd69ac0f19"];
+      const band = bands.find(([start])=>year >= start);
+      for (const i of band?.[1] || []) {
+        start("data/people/reader/labels-" + String(i).padStart(2,"0") + ".json?v=" + versions[i]);
+      }
+    })();
+  </script>
+  <script async type="module" src="js/people_encyclopedia.js?v=e5ac1f9d9e"></script>
 </head>
 <body>
   <div id="atlas-shell">
@@ -296,7 +355,7 @@
               <g id="grp-terrain">
                 <!-- Opacity lives on the wrapper so opaque detail tiles cover the base relief instead of double-blending with it. -->
                 <g id="terrain-relief-layer">
-                  <image id="terrain-relief-img" data-href="assets/terrain_relief.webp" data-href-mobile="assets/terrain_relief_mobile.webp" decoding="async" x="-80" y="-40" width="1160" height="780" preserveAspectRatio="none" />
+                  <image id="terrain-relief-img" data-href="assets/terrain_relief.webp?v=65919c811d" data-href-mobile="assets/terrain_relief_mobile.webp?v=a0cd2245ce" decoding="async" x="-80" y="-40" width="1160" height="780" preserveAspectRatio="none" />
                   <g id="grp-terrain-tiles"></g>
                   <g id="grp-paleo-sea"></g>
                 </g>
@@ -327,8 +386,8 @@
             (function (img) {
               if (!document.documentElement.classList.contains('deeplink-boot')) {
                 img.onload = img.onerror = function () { img.dataset.loaded = '1'; };
-                var mob = window.innerWidth > 0 && window.innerWidth <= 900 && img.getAttribute('data-href-mobile');
-                img.setAttribute('href', mob || img.getAttribute('data-href'));
+                var preload = document.getElementById('atlas-relief-preload');
+                img.setAttribute('href', (preload && preload.getAttribute('href')) || img.getAttribute('data-href'));
               }
             })(document.getElementById('terrain-relief-img'));
           </script>
@@ -736,5 +795,5 @@
         </ul>
       </section>
     </nav>
-<script src="js/public_edition.js"></script></body>
+<script src="js/public_edition.js?v=29c687dbc4"></script></body>
 </html>

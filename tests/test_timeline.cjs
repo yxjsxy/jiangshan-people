@@ -133,7 +133,7 @@ for (const p of related) {
     }
   }
 }
-assert.deepEqual([related.length,links.size,dated/2],[447,424,240]);
+assert.deepEqual([related.length,links.size,dated/2],[508,494,265]);
 const visible = new Set([...allYears.values()].flatMap(ids=>[...ids]));
 const scoped = data.people.filter(p=>!p.periods.some(x=>['qing','modern','minguo','contemporary'].includes(x)));
 for(const p of scoped) assert.ok(visible.has(p.id),p.name+' cannot be reached by year');
