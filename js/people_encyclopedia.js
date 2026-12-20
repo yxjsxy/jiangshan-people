@@ -8,7 +8,7 @@ import { showReadings } from './people_readings.js?v=63a4946f28';
 import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
-import { openLibrary } from './people_loader.js?v=3cfdb8455b';
+import { openLibrary } from './people_loader.js?v=18ccc9ff89';
 
 (() => {
 'use strict';

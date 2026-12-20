@@ -92,8 +92,14 @@
         const url = new URL(file, document.baseURI).href;
         const controller = new AbortController();
         const abort = () => controller.abort();
-        let idle = setTimeout(abort, 30000);
+        // A browser may queue a speculative fetch behind CSS and map scripts.
+        // Bound it immediately, but measure inactivity only once a reader needs it.
+        let idle = null, settled = false;
         const limit = setTimeout(abort, 120000);
+        function watch() {
+          clearTimeout(idle);
+          idle = setTimeout(abort, 30000);
+        }
         // A slow connection can deliver the directory over many seconds.
         // Stop stalled transfers, never expire a completed body while waiting for the atlas.
         const ready = fetch(url, {signal:controller.signal, priority:'high'}).then(async r => {
@@ -104,13 +110,15 @@
           for (;;) {
             const {value,done} = await reader.read();
             if (done) return JSON.parse(text + decoder.decode());
-            clearTimeout(idle);
-            idle = setTimeout(abort, 30000);
+            if (idle !== null) watch();
             text += decoder.decode(value, {stream:true});
           }
-        }).finally(() => { clearTimeout(idle); clearTimeout(limit); });
+        }).finally(() => { settled = true; clearTimeout(idle); clearTimeout(limit); });
         ready.catch(() => {});
-        pool.set(url, {ready});
+        pool.set(url, {ready, take() {
+          if (!settled && idle === null) watch();
+          return ready;
+        }});
       }
       const args = new URLSearchParams(location.search);
       if (args.has('bio')) {
@@ -303,12 +311,12 @@
   <link rel="modulepreload" href="js/people_life_story.js?v=4ec6165cd4" />
   <link rel="modulepreload" href="js/people_journey.js?v=17e444580c" />
   <link rel="modulepreload" href="js/people_year.js?v=eede4692cd" />
-  <link rel="modulepreload" href="js/people_loader.js?v=3cfdb8455b" />
+  <link rel="modulepreload" href="js/people_loader.js?v=18ccc9ff89" />
   <link rel="modulepreload" href="js/people_timeline.js?v=1e9ac1e6f6" />
   <link rel="modulepreload" href="js/people_folio.js?v=ca665e91b3" />
   <link rel="modulepreload" href="js/people_map_notes.js?v=a27ee38db5" />
   <link rel="modulepreload" href="js/people_readings.js?v=63a4946f28" />
-  <script async type="module" src="js/people_encyclopedia.js?v=9ca9594446"></script>
+  <script async type="module" src="js/people_encyclopedia.js?v=2340d5b5df"></script>
 </head>
 <body>
   <div id="atlas-shell">

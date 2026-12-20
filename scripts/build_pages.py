@@ -55,6 +55,16 @@ def write_reader_cache(out, directory, guide):
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
     html = (out/'index.html').read_text()
+    # Discover the render-blocking styles on the first HTML packet, before the
+    # directory. Reuse the two stamped stylesheet URLs, including their hashes.
+    styles = re.findall(r'<link rel="stylesheet" href="(css/(?:style|people)\.css\?v=[0-9a-f]+)"', html)
+    marker = '<meta name="viewport"'
+    if len(set(styles)) != 2 or html.count(marker) != 1:
+        raise ValueError('Missing viewport or versioned reader styles')
+    end = html.index('>', html.index(marker)) + 1
+    hints = ''.join(f'\n  <link rel="preload" href="{url}" as="style" fetchpriority="high" />'
+                    for url in dict.fromkeys(styles))
+    html = html[:end] + hints + html[end:]
     assets = {}
     for path in [*(out/'js').rglob('*.js'), *(out/'css').glob('*.css'),
                  *(out/'assets').glob('terrain_relief*.webp')]:

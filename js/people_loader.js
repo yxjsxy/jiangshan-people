@@ -4,6 +4,7 @@
 async function readJSON(url, priority='high') {
   const started = window.JiangshanFirstPage?.get(String(url));
   window.JiangshanFirstPage?.delete(String(url));
+  if (started?.take) return started.take();
   if (started?.ready) return started.ready;
   // An older tab can supply the previous {response, controller, timer} form.
   const controller = started?.controller || new AbortController();
