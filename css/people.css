@@ -69,10 +69,22 @@
 .people-lookup {display:flex;align-items:center;padding:9px 16px;gap:10px;border-bottom:1px solid #d5cbbb}
 #people-pane .people-lookup input {font-size:15px;min-width:0;flex:1}
 #people-pane #end-lookup {font-size:14px}
+.lookup-groups {padding:0 14px;border-bottom:1px solid #d9cebc;color:#6b5038;font-size:14px}
+.lookup-groups summary {cursor:pointer;padding:10px 0;line-height:1.45}
+.lookup-groups nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));padding:0 0 8px;gap:2px 8px}
+#people-pane [data-lookup-group] {background:transparent;border:0;border-radius:3px;text-align:left;padding:6px 0;color:#883325}
+#people-pane [data-lookup-group]:is(:hover,:focus-visible) {background:#ecdfca}
+@media (pointer:coarse) {#people-pane [data-lookup-group] {min-height:44px}}
 .people-results, .person-article {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-color:#a69680 #f3eee4;scrollbar-width:thin}
 #people-pane button.person-entry {
   display:flex;align-items:center;gap:13px;text-align:left;width:100%;
   padding:13px 16px 13px 18px;background:transparent;border:0;border-bottom:1px solid #d8cebd;border-radius:0
+}
+/* Skip layout for offscreen rows, while keeping the list discoverable by
+   find-in-page and accessible technology. Use the actual size after reveal. */
+#people-pane .person-entry:nth-child(n+14) {
+  content-visibility:auto;
+  contain-intrinsic-block-size:auto 92px;
 }
 #people-pane .person-entry:focus-visible {outline-offset:-4px}
 #people-pane .person-entry:hover {background:#ebe3d3}
@@ -83,6 +95,7 @@
 .person-entry strong {font:600 19px/1.35 var(--serif-stack);text-wrap:balance}
 .person-entry small {color:#705c49;font-size:12px;font-variant-numeric:tabular-nums}
 .entry-intro {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.65;color:#564635;margin-top:4px;overflow-wrap:anywhere}
+.entry-intro.waiting {min-height:2.8em;color:var(--text-muted)}
 .entry-intro.in-year, .reading-moment {color:#8c3426}
 .entry-intro b {font-weight:600;margin-right:3px}
 .people-empty {padding:24px 18px;line-height:1.8}
@@ -203,6 +216,18 @@
 
 .king-sequence {display:flex;align-items:center;gap:2px 12px;flex-wrap:wrap;font:13px/1.6 var(--serif-stack);color:#675645}
 .king-sequence span {font-weight:600}
+.reading-group {margin:1px 0;color:#6b5038;font:14px/1.7 var(--serif-stack)}
+.reading-group summary {color:#883325;cursor:pointer;padding:4px 0;text-wrap:pretty}
+.reading-group nav {margin:4px 0 10px;padding-block:7px;border-block:1px solid #d5cbbb}
+.reading-group p {margin:4px 0}
+.reading-group nav div {display:flex;flex-wrap:wrap;gap:1px 15px;align-items:center}
+.reading-group [aria-current] {font-weight:600}
+.person-summary:has(.reading-group[open]) {align-items:flex-start}
+#people-pane [data-search-everywhere] {
+  display:block;margin:10px auto;padding:8px 16px;color:#883325;font-size:14px;
+  border:1px solid #c1ae91;border-radius:4px;background:transparent;cursor:pointer
+}
+#people-pane [data-search-everywhere]:hover {background:#ebdfcf}
 /* Leave room for southern sites behind the legend on short phone maps. */
 @media (max-width:900px) and (max-height:810px) {
   #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) {
@@ -335,6 +360,15 @@
 .life-voices h4 {font:600 16px/1.7 var(--serif-stack);margin:0;color:#6d3528}
 .life-voices p {margin:6px 0 8px}
 .life-voices a {font-size:13px}
+.chapter-passage {align-self:center;min-width:0}
+.chapter-passage summary {width:fit-content;cursor:pointer;min-height:36px;line-height:36px;padding-inline:6px;color:#873725;font-size:14px}
+.chapter-passage summary:hover {text-decoration:underline;text-underline-offset:3px}
+.chapter-passage[open] {flex:0 0 100%;padding:0 14px 9px;background:#90632d0c;border-block:1px solid #9164333d}
+.chapter-passage[open] summary {padding:0}
+.chapter-passage blockquote {margin:0;font:16px/1.95 var(--serif-stack);color:#433429;overflow-wrap:anywhere}
+.chapter-passage a {font-size:12px;display:inline-block;padding-top:6px;line-height:2}
+.chapter-passage mark {background:#eed6a2;color:#56291b}
+@media (pointer:coarse) {.chapter-passage summary {min-height:44px;line-height:44px}}
 .life-passage {margin:3px 0 5px}
 .life-passage summary {width:fit-content;cursor:pointer;color:#6d3528;font-size:14px;line-height:2.5}
 .life-passage blockquote {margin:0 0 12px;padding:12px 15px;font:16px/1.95 var(--serif-stack);color:#433429;background:#90632d0c;border-block:1px solid #9164333d;overflow-wrap:anywhere}
@@ -435,6 +469,10 @@
 .portrait-viewer h2 {font:600 23px/1.45 var(--serif-stack);margin:0}
 .portrait-viewer button {border:1px solid #bdb09e;background:#f9f6ef;color:#693622;cursor:pointer;min-height:36px;padding:6px 14px;border-radius:4px}
 .portrait-content {display:grid;grid-template-columns:1.35fr 1fr;gap:22px;padding:18px;align-items:start}
+.portrait-plate {min-width:0;text-align:center}
+.portrait-plate a {display:block}
+.portrait-progress:not(:empty) {color:#6b5038;font-size:14px;margin:12px 0}
+.portrait-plate img[hidden],.view-portrait img[hidden] {display:none}
 .portrait-content img {display:block;margin:auto;max-width:100%;max-height:70vh;max-height:70dvh;object-fit:contain}
 .portrait-info {overflow-wrap:anywhere;font:14px/1.85 var(--serif-stack);min-width:0}
 .portrait-info p {margin:0 0 12px}
@@ -455,6 +493,15 @@
 #scrubber-Bubble[role=button]{pointer-events:auto;cursor:pointer;user-select:none;touch-action:manipulation}
 #scrubber-Bubble[role=button]:is(:focus-visible,:hover){outline:2px solid #a5573f;outline-offset:2px}
 #scrubber-Bubble[role=button]::before{content:"";display:inline-block;width:.46em;height:.46em;border:solid currentColor;border-width:0 1.5px 1.5px 0;margin:0 .63em .05em 0;transform:rotate(-135deg);opacity:.81}
+/* Phones in landscape can have a map narrower than a tablet in portrait.
+   Leave one column for reset + scale, including after the user pans. */
+@media (max-width: 1100px) {
+  #viewport-frame #canvas-br-dock { flex-direction:column; align-items:flex-end; gap:5px; right:8px; bottom:8px; }
+  #viewport-frame .canvas-reset-btn { padding:5px 8px; font-size:11px; }
+  #viewport-frame #map-key:not(.is-mobile-expanded) { max-width:min(326px,calc(100% - 112px)); }
+  #viewport-frame #map-key.is-mobile-expanded ~ #canvas-br-dock { visibility:hidden; }
+  #viewport-frame #map-key.is-mobile-expanded ~ #canvas-br-dock .canvas-reset-btn { visibility:hidden; pointer-events:none; }
+}
 #scrubber-dock:is(.is-autoplaying,.is-challenge-locked) #scrubber-Bubble[role=button],
 #scrubber-rail-wrap.is-cropping #scrubber-Bubble[role=button]{pointer-events:none}
 #year-jump{padding:0;max-height:86dvh;width:min(394px,calc(100vw - 24px));margin:auto;border:1px solid #cbbca5;border-radius:10px;color:#392d22;background:#f7f1e6;box-shadow:0 12px 64px #20130444}
@@ -675,14 +722,20 @@
   #folio-reader footer {padding-block:6px;max-height:18dvh}
 }
 
-#reader-reload {
+#map-progress {
+  position:absolute;top:18%;left:50%;transform:translateX(-50%);pointer-events:none;
+  z-index:12;padding:5px 10px;max-width:80%;border-radius:4px;
+  background:#f8f0dfef;color:#593521;box-shadow:0 1px 5px #49361735;
+  font:14px/1.5 var(--serif-stack);text-align:center
+}
+:is(#reader-reload, #map-retry) {
   position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);
   width:max-content;max-width:94vw;display:flex;align-items:center;gap:10px;
   z-index:60000;color:#44281b;background:#f9f4e9;border:1px solid #94614e;
   box-shadow:0 6px 16px #24180640;padding:10px 12px;border-radius:5px;
   font:15px/1.55 var(--sans-stack);
 }
-#reader-reload button {
+:is(#reader-reload, #map-retry) button {
   flex:none;background:#723323;border:0;padding:7px 10px;color:white;
   min-height:44px;border-radius:4px;
 }

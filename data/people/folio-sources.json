@@ -560,5 +560,43 @@
     "preview_sha256": "9dcfb60608eff74d0bec73602307b935e9c96f62f161036b36aaafbd1ce08daf",
     "catalogue_url": "https://www.metmuseum.org/art/collection/search/39569",
     "catalogue_label": "馆藏页"
+  },
+  "sages_cup": {
+    "title": "竹林七贤与荣启期 · 刘伶和向秀",
+    "caption": "图中树木把人物分开。持杯者旁题刘伶，右侧树下题向秀。保留拓片里的同伴和榜题，可以对照传记中他们各自的去向。",
+    "credit": "南京出土墓砖画拓本，图录据人民美术出版社1984年版",
+    "license": "Public domain",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Seven_Sages_in_Bamboo_Glove2.JPG",
+    "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Seven_Sages_in_Bamboo_Glove2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source_title": "File:Seven Sages in Bamboo Glove2.JPG",
+    "source_checked": "2026-12-20",
+    "source_sha1": "83138ffad824639b6c845e60ed79c72c4b8077b3",
+    "source_revision": 1007355654,
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Seven_Sages_in_Bamboo_Glove2.JPG",
+    "width": 1513,
+    "height": 691,
+    "file": "assets/people-folios/sages_cup.78c5c6690858.jpg",
+    "file_sha256": "78c5c6690858535ec82a25d7efc500f820482988457f67b73023cc95fa1bcebe",
+    "preview": "assets/people-folios/sages_cup.2f67405c78f6.webp",
+    "preview_sha256": "2f67405c78f650d9198ab4a3f3fc5a4b6a6695a3499606e8833f62611920022f"
+  },
+  "sages_fan": {
+    "title": "竹林七贤与荣启期 · 山涛和王戎",
+    "caption": "两侧留有姓名榜题，左边是山涛，右边是王戎。画面把二人留在林间，各自的传记还写了他们入仕以后替朝廷选拔官员的经历。",
+    "credit": "南京出土墓砖画局部，制作者不详",
+    "license": "Public domain",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Shan_Tao_and_Wang_Rong.jpg",
+    "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Shan_Tao_and_Wang_Rong.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source_title": "File:Shan Tao and Wang Rong.jpg",
+    "source_checked": "2026-12-20",
+    "source_sha1": "51fe7b1e9eeff225463565b145683998e16b79c3",
+    "source_revision": 1266115613,
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Shan_Tao_and_Wang_Rong.jpg",
+    "width": 505,
+    "height": 336,
+    "file": "assets/people-folios/sages_fan.2ae9c162978d.jpg",
+    "file_sha256": "2ae9c162978d19bfcbd3f3100475897bd6860a2253b7d91d9a06f76ee0d455f2",
+    "preview": "assets/people-folios/sages_fan.66eb691aec14.webp",
+    "preview_sha256": "66eb691aec1411b708351fceacb87b35771941514e8feed6dd08800866b7b98e"
   }
 }

@@ -288,7 +288,7 @@
         this._resolvePlaceCache = new Map();
         this._resolvePlaceCacheSnapRef = this.snapshots;
       }
-      const snapFull = this.snapshots && this.snapshots.s_prc ? 1 : 0;
+      const snapFull = this._fullSnapshotsLoaded ? 1 : 0;
       const hasLore = this._isLoreDetailLoaded() ? 1 : 0;
       const hasEn = this._hasEnDict() ? 1 : 0;
       const hasHant = this._hasZhHant() ? 1 : 0;
@@ -1739,7 +1739,9 @@
         q.has('event') ||
         q.has('journey')
       ) {
-        this.lastRenderedSnap = null;
+        // A boot year can have drawn its borders synchronously from cache.
+        // Keep that snapshot for the layers and legend when the jump is skipped.
+        if (!skipLinkedYearJump) this.lastRenderedSnap = null;
         if (this.grpGhostDiff) this.grpGhostDiff.innerHTML = '';
       }
       // Person/event/journey slugs are ASCII Pinyin keys resolved from lore_core.js;
@@ -1818,7 +1820,7 @@
             canUseChunks = false;
           }
         }
-        if (!canUseChunks || linkedDynastyKeys.includes('prc')) {
+        if (!canUseChunks || (!this.publicEras && linkedDynastyKeys.includes('prc'))) {
           linkedDynastyKeys.length = 0;
         }
       }
@@ -1833,13 +1835,12 @@
               : this._ensureFullSnapshots();
         }
         if (snapshotsReady) tasks.push(snapshotsReady);
-        if (!this._isLoreDetailLoaded() && typeof window !== 'undefined') {
-          // A plain ?year= link shows nothing from the lore bundle: let the borders download first.
-          const bordersFirst =
-            snapshotsReady &&
-            this._deferredLoadsHeld &&
-            !['q', 'person', 'event', 'journey', 'trace', 'hover', 'place', 'lng'].some((k) => q.has(k));
-          tasks.push(bordersFirst ? snapshotsReady.then(() => this._ensureLoreDetail()) : this._ensureLoreDetail());
+        // Date-only inspect() has no location or route to resolve. In the
+        // people reader it only needs the era snapshot and calendar fields.
+        const needsPlaces = !this.origins || ['q','person','event','journey','trace',
+          'hover','place','lng','lat','polity'].some(k => q.has(k));
+        if (needsPlaces && !this._isLoreDetailLoaded() && typeof window !== 'undefined') {
+          tasks.push(this._ensureLoreDetail());
         }
         if (needsEn && typeof window !== 'undefined' && !this._hasEnDict()) {
           tasks.push(this._ensureEnglishLocale());

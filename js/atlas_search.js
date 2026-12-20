@@ -18,8 +18,8 @@
   class AtlasSearchMixin {
     // ---------------- Global Quick Search ----------------
     _searchPlaceholder(expanded = false) {
-      const isNarrow =
-        typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 640;
+      const width = this._atlasViewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 0);
+      const isNarrow = width > 0 && width <= 640;
       if (this.locale === 'en') {
         if (expanded) {
           return isNarrow

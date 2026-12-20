@@ -34,16 +34,16 @@ class PublicationTest(unittest.TestCase):
 
     def test_catalog_depth_and_era_coverage(self):
         people = self.data['people']
-        self.assertEqual(len(people), 936)
+        self.assertEqual(len(people), 969)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertGreaterEqual(len(focused), 864)
+        self.assertGreaterEqual(len(focused), 897)
         self.assertTrue(all(p.get('life_story') for p in people if p.get('supplement')))
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 6034)
-        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 552)
+        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 6470)
+        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 627)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
         self.assertEqual(len(profiles), 215)
         self.assertEqual(sum(len(p['entries']) for p in profiles), 1084)
@@ -57,8 +57,8 @@ class PublicationTest(unittest.TestCase):
         people = self.data['people']
         index = {p['id']:p for p in people}
         links = [r for p in people for r in p.get('connections', [])]
-        self.assertEqual(len(links), 2 * 424)
-        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 240)
+        self.assertEqual(len(links), 2 * 494)
+        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 265)
         self.assertEqual(sum(bool(p.get('king_sequence')) for p in people), 67)
         self.assertTrue(all(c['id'] in index for c in links))
         html = (ROOT / 'index.html').read_text()
@@ -83,8 +83,10 @@ class PublicationTest(unittest.TestCase):
         self.assertGreaterEqual(info['appraisals'], 1246)
         self.assertGreaterEqual(info['appraisal_passages'], 1223)
         self.assertEqual(info['reading_links'], sum(len(p.get('reading_links', [])) for p in people))
-        self.assertEqual(info['reading_notes'], 860)
-        self.assertEqual(info['wikipedia_notes'], 857)
+        notes = [p['supplement'] for p in people if p.get('supplement')]
+        self.assertGreaterEqual(len(notes), 879)
+        self.assertEqual(info['reading_notes'], len(notes))
+        self.assertEqual(info['wikipedia_notes'], sum(bool(note.get('wikipedia')) for note in notes))
         xu = index['xu_guangqi']['life_story']['works'][0]
         self.assertIn('由顯入微', xu['full_text'])
         self.assertTrue(xu['full_text'].endswith('吳淞徐光啟書。'))
@@ -184,7 +186,7 @@ class PublicationTest(unittest.TestCase):
         by_id = {p['id']: p for p in self.data['people']}
         portraits = json.loads((ROOT / 'data/people/portrait-sources.json').read_text())['portraits']
         self.assertEqual(set(portraits), {key for key, p in by_id.items() if p.get('historical_portrait')})
-        self.assertGreaterEqual(len(portraits), 437)
+        self.assertGreaterEqual(len(portraits), 451)
         for key, info in portraits.items():
             with self.subTest(person=key):
                 self.assertEqual(by_id[key]['historical_portrait'], info)
@@ -215,7 +217,7 @@ class PublicationTest(unittest.TestCase):
                         self.assertTrue((ROOT / scene['file']).is_file())
 
     def test_restricted_geometry_is_absent_and_references_are_valid(self):
-        for filename in ('atlas_boot.js', 'atlas_snapshots.js'):
+        for filename in ['atlas_boot.js', 'atlas_snapshots.js', *sorted((ROOT/'js/snapshots').glob('*.js'))]:
             text = (ROOT / 'js' / filename).read_text()
             data = json.JSONDecoder().raw_decode(text.split('const D = ', 1)[1])[0]
             for snapshot in data['d'].values():
@@ -253,7 +255,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b'window.JIANGSHAN_PUBLIC=false;', body)
         code, body = self.request('/health')
-        self.assertEqual(json.loads(body)['people'], 936)
+        self.assertEqual(json.loads(body)['people'], len(self.data['people']))
         self.assertEqual(self.request('/data/people/people.json')[0], 200)
 
     def test_zoomed_map_keeps_the_terrain_index(self):
@@ -264,9 +266,19 @@ class PublicationTest(unittest.TestCase):
         self.assertFalse(included(Path('assets/people/generated/index.json')))
         validate_terrain(ROOT)
 
-    def test_full_map_bundle_loads_before_the_application(self):
+    def test_map_downloads_only_published_era_files_and_keeps_a_fallback(self):
         html = (ROOT / 'index.html').read_text()
-        self.assertLess(html.index('src="js/atlas_snapshots.js'), html.index('id="atlas-app-script"'))
+        from scripts.pack_map import pack
+        from scripts.build_pages import included
+        self.assertNotIn('src="js/atlas_snapshots.js', html)
+        self.assertLess(html.index('id="reader-map-routes"'), html.index('id="atlas-app-script"'))
+        count, phases = pack(ROOT, check=True)
+        self.assertEqual(count, 18)
+        self.assertGreaterEqual(phases, 200)
+        for path in (ROOT/'js/snapshots').glob('*.js'):
+            self.assertTrue(included(path.relative_to(ROOT)))
+            self.assertNotIn('ATLAS_FULL_SNAPSHOTS_LOADED = true', path.read_text())
+        self.assertFalse(included(Path('js/snapshots/other.json')))
         self.assertIn('ATLAS_FULL_SNAPSHOTS_LOADED = true', (ROOT / 'js/atlas_snapshots.js').read_text())
 
     def test_private_paths_and_untrusted_model_requests_are_blocked(self):

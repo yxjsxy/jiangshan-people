@@ -87,6 +87,7 @@
       if (!page) return '';
       if (/^西夏書事\/\d+$/.test(page)) return page.replace('/', ' 卷');
       const shortNames = {
+        '天籟集_(四庫全書本)/原序_(王博文)':'天籟集·王博文序',
         '清華大學藏戰國竹簡/系年':'清華簡·系年',
         '經亂離後天恩流夜郎憶舊遊書懷贈江夏韋太守良宰':'贈韋太守良宰',
         '自京赴奉先縣詠懷五百字':'赴奉先詠懷',
@@ -103,6 +104,15 @@
     const shorter = {'大唐大慈恩寺三藏法師傳':'慈恩傳','四庫全書總目提要':'四庫提要',
       '建炎以來繫年要錄':'繫年要錄','續資治通鑑長編':'長編'};
     return (shorter[book] || book) + ' 卷' + match[2];
+  }
+  function chapterPassage(person, citation) {
+    if (!citation) return '';
+    const src = person.sources.find(s=>s.id===citation.source_id);
+    if (!src) return '';
+    const body = (citation.reading || citation.text).split(citation.locator).map(esc).join(`<mark>${esc(citation.locator)}</mark>`);
+    const href = src.url.includes('#') ? src.url : src.url+'#:~:text='+encodeURIComponent(citation.locator);
+    return `<details class="chapter-passage"><summary>读原文${citation.reading ? ' · 今加标点' : ''}</summary>
+      <blockquote>${body}</blockquote><a href="${esc(href)}" target="_blank" rel="noopener" title="${esc(src.title)}">维基文库 · ${esc(volumeLabel(src) || src.title)} ↗</a></details>`;
   }
   function passage(view) {
     if (!view.passage) return '';
@@ -152,7 +162,7 @@
         return `<li id="life-chapter-${i}"><div class="life-chapter-head"><p class="life-time"><span>${String(i+1).padStart(2,'0')}</span>${esc(chapter.time_label)} · ${esc(chapter.place)}</p><h4>${esc(chapter.title)}</h4></div>
           <p>${prose(chapter.display_text||chapter.text)} ${chapter.study ? `<a href="${esc(chapter.study.url)}" target="_blank" rel="noopener noreferrer">${esc(chapter.study.work)} ↗</a>` : sources(person, chapter.source_ids)}</p>
           ${chapter.reading_note?`<details class="life-reading-note"><summary>考据与阅读说明</summary><p>${esc(chapter.reading_note)}</p></details>`:''}<div class="life-map-actions">${chapter.year != null ? `<button data-year="${chapter.year}">地图看 ${chapter.year < -841 ? '约' : ''}${chapter.year<0?'前'+(-chapter.year):chapter.year} 年</button>` : ''}
-          ${pins}</div>
+          ${pins}${chapterPassage(person,chapter.passage)}</div>
           ${folioMarkup(chapter)}
           ${i===0 && story.scene ? `<figure class="life-scene"><img width="1024" height="1024" src="${esc(story.scene.file)}" alt="${esc(story.scene.alt)}" loading="lazy"><figcaption>${esc(story.scene.caption)}</figcaption></figure>` : ''}
           ${works.filter(w => w.after_chapter === i + 1).map(w => workMarkup(w, prose)).join('')}</li>`;

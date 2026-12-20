@@ -118,6 +118,26 @@ export function showReadings(app, catalog, initialYear, onChoose, esc, restore=n
     if (pick) onChoose(pick.year,pick.entry,pick.filter);
     syncURL();
   },{once:true});
-  if (groups[active]) group(active,restore);
-  else browse();
+  // Display a closeable dialog immediately, even on a slow connection.
+  // Do not reopen it if the reader already dismissed it during the fetch.
+  function prepare() {
+    const pending = catalog.notes?.();
+    const ready = () => groups[active] ? group(active,restore) : browse();
+    if (!pending) return ready();
+    frame.innerHTML = `<section class="booklet"><header><h2 id="read-heading">同年互读</h2>${close}</header>
+      <div class="read-pages"><p role="status">正在载入篇目…</p></div></section>`;
+    if (!frame.open) frame.showModal();
+    pending.then(()=>{
+      if (frame.open) ready();
+    },()=>{
+      if (!frame.open) return;
+      q('[role=status]').textContent='篇目暂时无法载入，请检查连接后重试。';
+      const retry=document.createElement('button');
+      retry.textContent='重新载入篇目';
+      retry.type='button';
+      retry.onclick=prepare;
+      q('.read-pages').append(retry);
+    });
+  }
+  prepare();
 }

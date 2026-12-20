@@ -26,6 +26,7 @@ jobs:
           python3 -m unittest discover -s tests -v
           node tests/test_timeline.cjs
           node tests/test_reader.cjs
+          node tests/test_cache.cjs
       - name: Export only the read-only site
         run: python3 scripts/build_pages.py "$RUNNER_TEMP/reader"
       - uses: actions/upload-pages-artifact@v4

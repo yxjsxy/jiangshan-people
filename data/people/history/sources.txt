@@ -81,3 +81,9 @@ dayuding|中国国家博物馆·大盂鼎铭文释读与断代|https://www.chnmu
 dpmwx|北京故宫博物院·冯承素行书摹兰亭序卷|https://www.dpm.org.cn/collection/handwriting/228279.html|神龙本
 oracwd|中研院史语所历史文物陈列馆·带卜辞龟腹甲《乙》0507 +《丙》0284|https://museum.sinica.edu.tw/collection/32/item/776/|武丁時期一次大規模狩獵
 wdcar|中国国家博物馆研究院原副院长于成龙解读商代卜辞（中新社）|https://www.gqb.gov.cn/news/2023/0105/55933.shtml|子央从车上跌落
+dpmyun|故宫博物院 · 祝允明|https://www.dpm.org.cn/lemmas/242795.html|兴宁县知县
+dpmqi|故宫博物院 · 高启|https://www.dpm.org.cn/lemmas/242595.html|青丘子
+suqi|苏州工业园区档案管理中心 · 高启|https://www.sipac.gov.cn/szdaglzx/yqfzrwls/202102/ffac353f35454317bfd32c2d3b856fba.shtml|洪武七年
+csxu|常熟市人民政府 · 历史名人徐祯卿|https://www.changshu.gov.cn/zgcs/c100289/201404/a8d89aa3eb764ab8b16c2097c930476f.shtml|徐祯卿（1479~1511）
+szxu|苏州市地方志编纂委员会办公室 · 苏州历代书法家（三）|https://dfzb.suzhou.gov.cn/dfzb/szdq/201508/3fe86c6ce19240ee959f3871fd992e57.shtml|徐祯卿(1479—1511)
+zzqu|郑州财经学院公共艺术教学部 · 郑光祖，参《录鬼簿》|https://ysjx.zzife.edu.cn/2023_11/13_16/content-75468.html|为人方直

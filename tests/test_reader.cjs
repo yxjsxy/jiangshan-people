@@ -9,6 +9,60 @@ const stats=require(path.join(root,'scripts/pack_people.cjs'))(root,true);
 const read=file=>JSON.parse(fs.readFileSync(path.join(root,'data/people',file+'.json'),'utf8'));
 const data=read('people'), directory=read('reader/index');
 const old=build(data), lite=build(directory);
+const guide=read('reader/guide');
+const first=build(guide);
+assert.equal(first.byId.size,old.byId.size);
+assert.ok(guide.people.every(p=>!p.bio && p.moments.every(m=>m[1]===null)));
+assert.ok(stats.panel<stats.fallback*0.75);
+assert.throws(()=>first.attachLabels('labels-00',[]),/caption/);
+// The name index alone must find every member, without downloading prose.
+const lists = new Map();
+for (const p of data.people) {
+  for (const group of p.reading_groups || []) {
+    assert.ok(group.members.includes(p.id) && group.note, group.title);
+    if (lists.has(group.title)) assert.deepEqual(group,lists.get(group.title));
+    lists.set(group.title,group);
+  }
+}
+assert.ok(lists.size>=20);
+assert.deepEqual([...lists.keys()].sort(),[...first.groupTitles].sort());
+for (const {title,members} of lists.values()) {
+  assert.equal(new Set(members).size,members.length);
+  assert.ok(first.identifies(title));
+  for (const id of members) assert.ok(first.byId.get(id).groupTitles.includes(title));
+  const ids=first.at(208,title,true).map(r=>r.p.id);
+  assert.deepEqual([...ids].sort(),[...members].sort(),title);
+  const fullIds=old.at(208,title,false,true).map(r=>r.p.id);
+  assert.deepEqual([...fullIds].sort(),[...members].sort(),title);
+}
+assert.equal(first.at(208,'建安七子',true).length,7);
+assert.equal(first.at(208,'竹林七賢',true).length,7);
+assert.equal(first.at(208,'唐宋八大家',true).length,8);
+for (const name of ['蘇門四學士','吳中四才子','元曲四大家']) {
+  assert.equal(first.at(208,name,true,true).length,4);
+}
+assert.ok(first.identifies('蘇軾') && !first.identifies('轻骑一日一夜'));
+for(const [id,hash] of Object.entries(guide.volumes)){
+  assert.match(id,/^labels-[0-9]{2}$/);
+  const payload=read('reader/'+id);
+  assert.equal(hash,payload.version);
+  first.attachLabels(id,payload.items);
+}
+for (const p of directory.people) {
+  const {volume,...record} = first.byId.get(p.id);
+  assert.ok(guide.volumes[volume]);
+  assert.deepEqual(record,p);
+}
+const notes=read('reader/notes');
+assert.equal(guide.notes,notes.version);
+for (const [y,row] of Object.entries(guide.read_together)) {
+  assert.ok(row.note==null && row.entries.every(e=>e.label==null));
+  const [note,labels]=notes.items[y];
+  assert.deepEqual({title:row.title,note,entries:row.entries.map((item,i)=>({...item,label:labels[i]}))},
+    directory.read_together[y]);
+}
+assert.equal(Object.keys(guide.read_together).length,Object.keys(directory.read_together).length);
+assert.deepEqual(guide.era_registry, directory.era_registry);
 assert.deepEqual(directory.read_together,data.read_together);
 assert.deepEqual(directory.chronicle_picks,data.chronicle_picks);
 assert.equal(lite.byId.size, old.byId.size);
@@ -65,12 +119,25 @@ function compact(rows) {
 let years=0;
 for(let year=-1600;year<=2027;year++) {
   assert.deepEqual(compact(lite.at(year)),compact(old.at(year)),String(year));
+  assert.deepEqual(compact(first.at(year)),compact(old.at(year)),String(year));
   if(!year)continue;
   const a=lite.readingsAt(year),b=old.readingsAt(year);
   assert.equal(a.dated,b.dated);
   assert.deepEqual(compact(a.names),compact(b.names),String(year));
   years++;
 }
+const short=read('reader/short'), longer=read('reader/longer');
+assert.equal(short.version,guide.workSections.short);
+assert.equal(longer.version,guide.workSections.longer);
+first.attachWorks(short.items,true);
+assert.equal(first.at(208,'一蓑烟雨任平生',true)[0].p.name,'苏轼');
+assert.ok(!first.worksReady);
+assert.throws(()=>first.attachLonger(longer.items.slice(1)),/Incomplete/);
+first.attachLonger(longer.items);
+first.attachSearch(read('reader/search').items);
+assert.ok(first.searchable);
+for(const [id,i,text] of longer.items) short.items[id][i][2]=text;
+assert.deepEqual(short.items,read('reader/works').items);
 const tests=new Set(['蘇軾','一蓑烟雨任平生','一蓑煙雨任平生','竹杖芒鞋轻胜马','归去也无风雨也无晴','简体不存在诗行','nOt-pResent','东坡','定风波','辛 弃 疾','滕王阁序','任事者如此','我姓文','清心寡欲','美利坚','孟子','建安','长安','春秋','鹊华','寒食','三长','李白','红藕','临清','宋','吴','1203','1082','于忠肃','Yang','邦','开元','正统帝','天顺帝']);
 for (const p of data.people) {
   tests.add(p.name);
@@ -79,5 +146,80 @@ for (const p of data.people) {
 }
 for(const word of tests) {
   assert.deepEqual(compact(lite.at(1082,word)),compact(old.at(1082,word)),word);
+  assert.deepEqual(compact(first.at(1082,word)),compact(old.at(1082,word)),word);
 }
-console.log(JSON.stringify({...stats,years,searches:tests.size,biographies:restored.size}));
+// A phrase in a source jumps to the actual episode, including when some
+// intervening episodes have no standalone witness in the reading edition.
+const figures = data.people.filter(p=>p.life_story);
+let excerpts=0, readings=0;
+for (const p of figures) {
+  const {chapters,chapter_refs:refs}=p.life_story;
+  if (refs) assert.deepEqual([...refs].sort((a,b)=>a-b),chapters.map((c,i)=>i+1));
+  const used=new Set();
+  for (const {passage,source_ids} of chapters) {
+    if (!passage) continue;
+    const {text,locator,source_id}=passage;
+    assert.ok(source_ids.includes(source_id));
+    const record=p.sources.find(s=>s.id===source_id);
+    assert.ok(record?.url.startsWith('https://zh.wikisource.org/wiki/'));
+    assert.ok(text.length>=16 && [...text].length<=112 && text.includes(locator));
+    if (passage.reading) {
+      assert.equal(passage.reading.replace(/[，。：「」、！？]/g,''),text);
+      assert.ok(passage.reading.includes(locator));
+    }
+    assert.ok(!used.has(text));
+    used.add(text); excerpts++;
+  }
+  if (used.size) readings++;
+}
+const publication = JSON.parse(fs.readFileSync(path.join(root,'PUBLICATION.json'),'utf8'));
+assert.ok(excerpts>=3089 && readings>=531);
+// The ID in an already shared URL stays with its chapter after insertions.
+function sharedChapter(id, number) {
+  const {chapters,chapter_refs:refs}=old.byId.get(id).life_story;
+  return chapters[refs ? refs.indexOf(number) : number-1];
+}
+assert.match(sharedChapter('jiangwei',4).title,/剑阁/);
+assert.equal(sharedChapter('lukang',2).year,246);
+assert.match(sharedChapter('lukang',5).passage.text,/權涕泣與別/);
+assert.match(sharedChapter('bai_pu',2).passage.reading,/臂上得汗而愈/);
+assert.match(sharedChapter('yuan_haowen',7).passage.reading,/遺山遂挈以北渡/);
+const totals=Object.values(publication).find(o=>o?.chapter_passages);
+assert.equal(totals.reading_groups,lists.size);
+assert.equal(totals.group_members,data.people.filter(p=>p.reading_groups?.length).length);
+assert.equal(totals.chapter_passages,excerpts);
+assert.equal(totals.people_with_passages,readings);
+for (const q of ['輕騎一日一夜','轻骑，一日一夜']) {
+  const item=first.at(1082,q).find(row=>row.p.id==='zhugeliang');
+  assert.equal(item.reading.kind,'passage');
+  assert.equal(item.reading.year,208);
+  const c=old.byId.get(item.p.id).life_story.chapters[item.reading.index];
+  assert.equal(c.title,item.reading.title);
+  assert.ok(first.locate(c.passage.text,q));
+  assert.deepEqual(item.reading,old.at(1082,q).find(row=>row.p.id===item.p.id).reading);
+}
+const broken=read('reader/search').items;
+broken.zhugeliang=[broken.zhugeliang[0],[['chapter',1,'text',-1]]];
+assert.throws(()=>first.attachSearch(broken),/excerpts/);
+assert.ok(first.at(208,'轻骑一日一夜').some(x=>x.reading?.kind==='passage'));
+
+// Run the actual public decoders in fresh realms. Independent ring tables
+// must restore exactly the same points, labels and metadata as the fallback.
+const vm=require('node:vm');
+const decode=(file,window={})=>{
+  const code=fs.readFileSync(path.join(root,'js',file),'utf8');
+  vm.runInNewContext(code,{window},{filename:file,timeout:12000});
+  return window;
+};
+const all=decode('atlas_snapshots.js').ATLAS_SNAPSHOTS;
+const files=fs.readdirSync(path.join(root,'js/snapshots')).filter(f=>f.endsWith('.js'));
+assert.equal(files.length,18);
+const session=decode('atlas_boot.js');
+assert.deepEqual(Object.keys(session.ATLAS_SNAPSHOTS).sort(),['neighbors','s_zhanguo_a']);
+for (const file of files) decode('snapshots/'+file,session);
+const combined=session.ATLAS_SNAPSHOTS;
+assert.ok(!session.ATLAS_FULL_SNAPSHOTS_LOADED);
+assert.deepEqual(Object.keys(combined).sort(),Object.keys(all).sort());
+for (const k in all) assert.ok(JSON.stringify(combined[k])===JSON.stringify(all[k]),'Map changed at '+k);
+console.log(JSON.stringify({...stats,years,searches:tests.size,biographies:restored.size,
+  excerpts,readings,eras:files.length,snapshots:Object.keys(all).length}));

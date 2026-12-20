@@ -22,6 +22,7 @@
     const {id, name, personal_name, aliases, birth, death, bio, filter_start, filter_end, profile_level, succession_order} = p;
     const row = {id, name, personal_name, aliases, birth, death, bio, filter_start, filter_end, profile_level,
       succession_order, openYear:preferredYear(p) ?? null};
+    if (p.reading_groups?.length) row.groupTitles = p.reading_groups.map(g=>g.title);
     if (p.approximate_dates) row.approximate_dates = true;
     if (p.disputed_dates) row.disputed_dates = true;
     if (p.year_filter_reliable === false) row.year_filter_reliable = false;
@@ -106,7 +107,16 @@
     const compact = catalog.readerVersion === 1;
     let proseReady = !compact, worksReady = !compact;
     const workRows = new Map();
-    function attachWorks(items) {
+    // The raw excerpts stay in the on-demand index. The slim directory
+    // carries neither the original passages nor a second normalized copy.
+    function preparePassages(rows) {
+      if (!Array.isArray(rows) || !rows.every(r=>Array.isArray(r) && r.length===4 &&
+          typeof r[0]==='string' && (r[1]===null || Number.isInteger(r[1])) &&
+          typeof r[2]==='string' && Number.isInteger(r[3]) && r[3]>=0 && r[3]<9999))
+        throw Error('Invalid source excerpts');
+      return prepare(rows).map((r,i)=>({...r,key:'',index:rows[i][3]}));
+    }
+    function attachWorks(items, partial=false) {
       const rows = new Map();
       for (const [id,works] of Object.entries(items)) {
         if (!byId.has(id) || !Array.isArray(works) ||
@@ -117,7 +127,25 @@
       if (catalog.workCount && [...rows.values()].reduce((n,a)=>n+a.length,0)!==catalog.workCount)
         throw Error('Work index incomplete');
       for (const [id,works] of rows) workRows.set(id,works);
-      worksReady = true;
+      worksReady = !partial;
+    }
+    function attachLonger(items) {
+      const gaps = new Set();
+      for (const [id,works] of workRows) for (const w of works) {
+        if (!w.text) gaps.add(id+'#'+w.index);
+      }
+      if (!gaps.size || !Array.isArray(items)) throw Error('Incomplete long works');
+      const updates=[];
+      for(const [id,i,body] of items) {
+        if (!Number.isInteger(i) || typeof body!=='string' || !body || !gaps.delete(id+'#'+i)) throw Error('Invalid text index');
+        updates.push([workRows.get(id)[i],body]);
+      }
+      if (gaps.size) throw Error('Incomplete long works');
+      for (const [w,body] of updates) {
+        w.text=body;
+        w.body=normalize(body);
+      }
+      worksReady=true;
     }
     function collectWorks() {
       return Object.fromEntries(catalog.people.filter(p=>p.life_story?.works.length).map(p=>[p.id,
@@ -178,8 +206,48 @@
         ...(p.life_story?.chapters || []).flatMap(c => [c.title,c.place,c.time_label,c.text]),
         ...(p.life_story?.appraisals || []).flatMap(v => [v.author,v.text,v.passage,v.reading]),
         p.supplement?.text, ...Object.values(p.supplement?.wikipedia?.facts || {})].join('|'));
-      return {person, moments, index};
+      const raw = (p.life_story?.chapters || []).flatMap((c,i) =>
+        c.passage ? [[c.title,c.year ?? null,c.passage.text,i]] : []);
+      return {person, moments, index, raw, passages:preparePassages(raw)};
     });
+    const byEntry = new Map(entries.map(entry=>[entry.person.id,entry]));
+    // Group titles are a way to find the complete reading list. They are
+    // not alternate names or evidence that the members met one another.
+    const exact = new Set();
+    const groups = new Map();
+    const keys = new Map(catalog.people.map(p=>{
+      const titles = p.groupTitles || (p.reading_groups || []).map(g=>g.title);
+      for (const title of titles) {
+        const k=normalize(title);
+        if (!groups.has(k)) groups.set(k,{title,ids:new Set(),start:Infinity});
+        const item=groups.get(k);
+        item.ids.add(p.id);
+        item.start=Math.min(item.start,p.filter_start ?? Infinity);
+      }
+      const names = [p.name,p.personal_name,...p.aliases,...titles].map(name=>normalize(name));
+      for (const name of names) if (name) exact.add(name);
+      return [p.id,names];
+    }));
+    const identifies = term => exact.has(normalize(term));
+    function attachLabels(volume, items) {
+      const people = catalog.people.filter(p=>p.volume===volume);
+      if (!people.length || !Array.isArray(items) || people.length !== items.length ||
+          new Set(items.map(row=>row?.[0])).size !== items.length) throw Error('Invalid caption count');
+      for (const [id,bio,lines] of items) {
+        const p=byId.get(id);
+        if (p?.volume!==volume || typeof bio!=='string' || !Array.isArray(lines) ||
+            lines.length!==p.moments.length || !lines.every(s=>typeof s==='string'))
+          throw Error('Invalid captions');
+      }
+      for (const [id,bio,lines] of items) {
+        const {person,moments}=byEntry.get(id);
+        person.bio=bio;
+        person.moments.forEach((m,i)=>{
+          m[1]=lines[i];
+          moments.get(m[0]).text=lines[i];
+        });
+      }
+    }
     function pack() {
       if (compact) throw Error('Full records required');
       const {periods,era_registry,chronicle_picks,read_together,calendar_notes} = catalog;
@@ -191,18 +259,25 @@
         directory:{readerVersion:1,periods,era_registry,chronicle_picks,read_together,calendar_notes,people,
           searchForms,workCount:[...workRows.values()].reduce((n,a)=>n+a.length,0)},
         works:collectWorks(),
-        search:Object.fromEntries(entries.map(({person,index})=>[person.id,index]))
+        search:Object.fromEntries(entries.map(({person,index,raw})=>[person.id,raw.length ? [index,raw] : index]))
       };
     }
     function attachSearch(texts) {
-      if (!entries.every(({person})=>typeof texts[person.id] === 'string')) throw Error('Search data incomplete');
-      for (const entry of entries) entry.index = texts[entry.person.id];
+      const next = entries.map(({person})=>{
+        const value = texts[person.id];
+        if (typeof value==='string') return {index:value,passages:[]};
+        if (!Array.isArray(value) || value.length!==2 || typeof value[0]!=='string')
+          throw Error('Search data incomplete');
+        return {index:value[0],passages:preparePassages(value[1])};
+      });
+      entries.forEach((entry,i)=>Object.assign(entry,next[i]));
       proseReady = true;
     }
-    function at(year, query = '', partial = false) {
+    function at(year, query = '', partial = false, namesOnly = false) {
       if (!Number.isInteger(year) || year === 0) return [];
       const q = normalize(query);
-      if (q && !(proseReady && worksReady) && !partial) throw Error('Search data not loaded');
+      const group = namesOnly && groups.get(q);
+      if (q && !(proseReady && worksReady) && !namesOnly && !partial) throw Error('Search data not loaded');
       const rulers = new Map();
       for (const r of catalog.era_registry) {
         if (r.from > year || year > r.to) continue;
@@ -211,7 +286,7 @@
         rulers.set(r.person_id, rows);
       }
       const results = [];
-      for (const {person:p, moments, index} of entries) {
+      for (const {person:p, moments, index, passages} of entries) {
         const reigns = rulers.get(p.id) || [];
         const moment = moments.get(year);
         // A discontinuous reign cannot stand in for a lifespan. A dated work may
@@ -223,14 +298,19 @@
           p.filter_start != null && p.filter_end != null && p.filter_start <= year && year <= p.filter_end);
         let reading = null;
         if (q) {
-          const identity = [p.name,p.personal_name,...p.aliases].some(s=>s && normalize(s).includes(q));
+          const identity = keys.get(p.id).some(s=>s.includes(q));
+          if (namesOnly && (group ? !group.ids.has(p.id) : !identity)) continue;
           if (!identity) reading = match(workRows.get(p.id),q);
+          if (!identity && !reading && passages?.length) {
+            const source = match(passages,q);
+            if (source) reading = {...source,kind:'passage',priority:2};
+          }
           if (!identity && !reading && !index?.includes(q)) continue;
         } else if (!present || query.trim()) continue;
         // An era may continue under a successor. Preserve the calendar
         // reference, but do not recommend a dead ruler as a living peer.
         const inheritedEra = !!reigns.length && p.death != null && year > p.death;
-        const rank = q && normalize(p.name) === q ? -2 : q && p.aliases.some(a => normalize(a) === q) ? -1 :
+        const rank = q && keys.get(p.id)[0] === q ? -2 : q && keys.get(p.id).includes(q,2) ? -1 :
           reading ? -0.75+reading.priority/4 : inheritedEra ? 10 : moment?.priority ?? (reigns.length ? 5 : p.hasLife || p.life_story ? 6 : p.atlas ? 7 : inPeriod ? 9 : 8);
         results.push({p, moment, reigns, rank, inheritedEra, reading});
       }
@@ -250,7 +330,8 @@
         names: selected.concat((dated.length ? dated : rows).filter(r => !selected.includes(r))).slice(0,5)
       };
     }
-    return {at, byId, readingsAt, pack, attachSearch, attachWorks, locate,
+    const groupTitles = [...groups.values()].sort((a,b)=>a.start-b.start).map(g=>g.title);
+    return {at, byId, readingsAt, identifies, groupTitles, pack, attachSearch, attachWorks, attachLonger, attachLabels, locate,
       get worksReady() {return worksReady;}, get proseReady() {return proseReady;},
       get searchable() {return worksReady && proseReady;} };
   }

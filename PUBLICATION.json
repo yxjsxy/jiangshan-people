@@ -1,16 +1,19 @@
 {
   "project": "jiangshan-people",
-  "exported_on": "2026-12-17",
+  "exported_on": "2026-12-20",
   "reader_bytes": {
-    "panel": 1317698,
-    "records": 936,
-    "parts": 246,
-    "largest": 171461,
-    "works": 589248,
-    "search": 3393774,
-    "full": 15020603
+    "panel": 792199,
+    "captions": 11,
+    "short": 124119,
+    "fallback": 1367825,
+    "records": 969,
+    "parts": 248,
+    "largest": 182529,
+    "works": 622340,
+    "search": 3992263,
+    "full": 16735545
   },
-  "source_commit": "0703c62d092f6ae4eb8108ceb069c115c923dca4",
+  "source_commit": "9d0fa2ff100d65f6c42dca2dec9514a3cc899b2b",
   "upstream": {
     "repository": "https://github.com/DeanChensj/jiangshan-map",
     "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
@@ -64,27 +67,31 @@
     }
   },
   "catalog": {
-    "people": 936,
-    "focused_lives": 864,
-    "chapters": 6034,
-    "works": 552,
-    "appraisals": 1246,
-    "appraisal_passages": 1223,
-    "dated_chapters": 3891,
+    "people": 969,
+    "focused_lives": 897,
+    "chapters": 6470,
+    "works": 627,
+    "appraisals": 1283,
+    "chapter_passages": 3089,
+    "people_with_passages": 531,
+    "appraisal_passages": 1258,
+    "dated_chapters": 4034,
     "chronicle_pick_years": 239,
-    "read_together_years": 466,
-    "read_together_entries": 1533,
+    "read_together_years": 500,
+    "read_together_entries": 1653,
     "calendar_notes": 32,
     "itineraries": 53,
     "itinerary_stops": 387,
-    "historical_portraits": 437,
-    "folios": 29,
-    "reading_notes": 860,
-    "wikipedia_notes": 857,
-    "reading_links": 3221,
+    "historical_portraits": 451,
+    "folios": 31,
+    "reading_notes": 893,
+    "wikipedia_notes": 890,
+    "reading_groups": 20,
+    "group_members": 85,
+    "reading_links": 3439,
     "atlas_entries": 1084,
     "first_year": -1600,
-    "relationships": 424
+    "relationships": 494
   },
   "atlas_edition": {
     "commit": "c0ae7a3181aa605f6f223c4f9077f97066a8772d",
@@ -95,7 +102,7 @@
       "entries": 319
     }
   },
-  "map_loading": "filtered full snapshot bundle preloaded before app; no unpublished dynasty chunks requested",
+  "map_loading": "on-demand eras derived from the filtered map, with complete fallback for comparisons and failed loads",
   "removed_geometry": {
     "js/atlas_boot.js": {
       "removed_prefecture_features": 3,
