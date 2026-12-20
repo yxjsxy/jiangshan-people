@@ -99,8 +99,18 @@ async function initialFiles(search, stallAt=0) {
   assert.ok(names.includes('guide.json'));
   if (!search) assert.ok(names.includes('labels-00.json'));
   else assert.match(names[0],/^[a-f0-9]{2}\.json$/);
+  // Before the reader asks for these promises, only the absolute cap is active.
+  assert.equal(timers.size,2);
+  assert.equal(idleTimers.length,0);
+  if (stallAt!==120000) {
+    for (const [,entry] of pending) {
+      assert.equal(entry.take(),entry.ready);
+      assert.equal(entry.take(),entry.ready);
+    }
+    assert.equal(idleTimers.length,2);
+  }
   if (stallAt) {
-    assert.equal(timers.size,4);
+    assert.equal(timers.size,stallAt===120000 ? 2 : 4);
     for (const {fn,ms} of timers) if (ms===stallAt) fn();
     for (const [,entry] of pending) await assert.rejects(entry.ready,{name:'AbortError'});
     assert.ok(signals.every(signal=>signal.aborted));
@@ -113,6 +123,7 @@ async function initialFiles(search, stallAt=0) {
     assert.equal(idleTimers.length,6); // two initial timers, four resets
     assert.ok(signals.every(signal=>!signal.aborted));
   }
+  for (const [,entry] of pending) assert.equal(entry.take(),entry.ready);
   assert.equal(timers.size,0);
 }
 async function test() {

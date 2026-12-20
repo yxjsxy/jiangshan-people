@@ -13,7 +13,7 @@
     "search": 3992263,
     "full": 16735545
   },
-  "source_commit": "f290dcc40c822366e716ced6f30ab93a5ce8cd03",
+  "source_commit": "6d2fa7bcad202689a270ac953fc265dfbbb35b8e",
   "upstream": {
     "repository": "https://github.com/DeanChensj/jiangshan-map",
     "commit": "9c60eb83e77d15cc9df7ad4f0f0f0cacd7e7b7b1",
