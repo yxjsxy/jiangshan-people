@@ -124,45 +124,21 @@ function pack(root, check = false) {
   }
   const personal = Object.fromEntries([...shards].map(([part,rows]) =>
     [part,[revisions[part],...rows.map(p=>p.id)]]));
-  const preloads = '  <script id="reader-captions">\n'+
-    '    (function () {\n'+
-    '      // Consume the very same response on WebKit and Chromium.\n'+
-    '      const pool = window.JiangshanFirstPage = new Map();\n'+
-    '      function start(file) {\n'+
-    '        const url = new URL(file, document.baseURI).href;\n'+
-    '        const controller = new AbortController();\n'+
-    '        const timer = setTimeout(()=>controller.abort(), 30000);\n'+
-    '        const response = fetch(url, {signal:controller.signal,priority:"high"});\n'+
-    '        response.catch(()=>{});\n'+
-    '        pool.set(url, {controller,timer,response});\n'+
-    '      }\n'+
-    '      start(document.getElementById("people-directory").content);\n'+
-    '      const args = new URLSearchParams(location.search);\n'+
-    '      if (args.has("bio")) {\n'+
-    '        const id = args.get("bio"), parts = '+JSON.stringify(personal)+';\n'+
-    '        for (const part in parts) if (parts[part].includes(id,1)) {\n'+
-    '          start("data/people/reader/"+part+".json?v="+parts[part][0]); break;\n'+
-    '        }\n'+
-    '        return;\n'+
-    '      }\n'+
-    '      if (args.get("read")==="1") start("data/people/reader/notes.json?v='+guide.notes+'");\n'+
-    '      const year = Number(args.get("year") || -1600);\n'+
-    '      if (!Number.isInteger(year) || !year || args.has("period") || args.has("place") || args.has("event") || args.has("person") || args.has("trace")) return;\n'+
-    '      const bands = '+JSON.stringify([...periods].reverse())+';\n'+
-    '      const versions = '+JSON.stringify(Object.values(volumes))+';\n'+
-    '      const band = bands.find(([start])=>year >= start);\n'+
-    '      for (const i of band?.[1] || []) {\n'+
-    '        start("data/people/reader/labels-" + String(i).padStart(2,"0") + ".json?v=" + versions[i]);\n'+
-    '      }\n'+
-    '    })();\n'+
-    '  </script>\n';
-
+  // JSON only. Keep the browser code in index.html, outside the generated data.
+  const firstId = cardIndex.at(-1600)[0].p.id;
+  const {name,bio,witness_period} = directory.people.find(row=>row.id===firstId);
+  const title = [name,witness_period?.label].filter(Boolean).join(' · ');
+  const preloadData = JSON.stringify({
+    parts:personal, versions:Object.values(volumes), notes:guide.notes,
+    bands:periods.reverse(), home:{title,bio},
+  }).replace(/</g,'\\u003c');
+  const slot = /(<script type="application\/json" id="reader-files">)[\s\S]*?(<\/script>)/;
+  if (!slot.test(read('index.html'))) throw Error('Missing reader files');
   const entry='js/people_encyclopedia.js';
   update(entry,read(entry).replace(/(people_[a-z_]+\.js)\?v=[\w-]+/g,
     (_,name)=>name+'?v='+stamp('js/'+name)));
   const html = read('index.html')
-    .replace(/  <script id="reader-captions">[\s\S]*?<\/script>\n/, '')
-    .replace('  <script async type="module" src="js/people_encyclopedia',preloads+'  <script async type="module" src="js/people_encyclopedia')
+    .replace(slot,(_,open,close)=>open+preloadData+close)
     .replace(/((?:data\/people\/reader\/(?:index|guide)\.json|js\/people_[a-z_]+\.js|css\/people\.css)\?v=)[\w-]+/g,
     (_,start)=>start+stamp(start.split('?')[0]));
   if (!html.includes(folder+'/guide.json?v='+stamp(folder+'/guide.json')) || !html.includes(folder+'/index.json?v='+guide.complete)) throw Error('Missing directory preload');

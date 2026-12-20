@@ -4,6 +4,8 @@
 async function readJSON(url, priority='high') {
   const started = window.JiangshanFirstPage?.get(String(url));
   window.JiangshanFirstPage?.delete(String(url));
+  if (started?.ready) return started.ready;
+  // An older tab can supply the previous {response, controller, timer} form.
   const controller = started?.controller || new AbortController();
   const timer = started?.timer || setTimeout(() => controller.abort(), 30000);
   try {
@@ -23,7 +25,9 @@ export async function openLibrary(link) {
     directory = await readJSON(url);
     if (!directory.volumes || directory.complete !== complete.searchParams.get('v') ||
         directory.readerVersion !== 1) throw Error('人物目录版本不符');
-  } catch {
+  } catch (err) {
+    // A stalled request won't be rescued by fetching a much larger copy.
+    if (err?.name === 'AbortError') throw Error('人物目录下载超时，请检查网络后重试');
     // Each release keeps its self-contained index. No cross-version rows.
     directory = await readJSON(complete);
     if (directory.readerVersion !== 1 || directory.volumes) throw Error('人物目录版本不符');
@@ -53,7 +57,8 @@ export async function openLibrary(link) {
                 row[1].every(v=>typeof v==='string');
             })) throw Error('史事版本不符');
         rows=payload.items;
-      } catch {
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
         // Reuse only a complete edition with the same targets and order.
         const full=await readJSON(complete);
         rows={};
@@ -73,7 +78,8 @@ export async function openLibrary(link) {
     })().finally(()=>{notesRequest=null;});
     return notesRequest;
   }
-  async function recoverLabels() {
+  async function recoverLabels(err) {
+    if (err?.name === 'AbortError') throw err;
     if (!recovery) recovery = readJSON(complete).then(full => {
       if (full.readerVersion !== directory.readerVersion || full.people.length !== directory.people.length ||
           Object.keys(directory.revisions).some(k=>directory.revisions[k] !== full.revisions[k]))

@@ -61,7 +61,65 @@ function site() {
   const seed=(url,urls)=>emit('message',{source:{url},data:{kind:'reader-start',urls}});
   return {caches,fetches,emit,get,seed,respond:fn=>{reply=fn;}};
 }
+// The atlas can arrive after both the directory and an early biography.
+// Exercise the generated bootstrap with a manual timer so this also runs in CI.
+async function initialFiles(search, stallAt=0) {
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const source=html.match(/<script id="reader-captions">([\s\S]*?)<\/script>/)[1];
+  const timers=new Set(), signals=[], win={}, idleTimers=[];
+  const files=html.match(/<script type="application\/json" id="reader-files">([\s\S]*?)<\/script>/)[1];
+  const document={baseURI:scope,getElementById:id=>id==='reader-files'?{textContent:files}:{content:data}};
+  function schedule(fn,ms) {
+    assert.ok([30000,120000].includes(ms));
+    const entry={fn,ms};
+    if (ms===30000) idleTimers.push(entry);
+    timers.add(entry);
+    return entry;
+  }
+  async function fetch(url,{signal}) {
+    signals.push(signal);
+    if (stallAt) return new Promise((resolve,reject)=>{
+      signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+    });
+    // Simulate an HTTP chunk boundary in the middle of a Chinese character.
+    const bytes=new TextEncoder().encode(JSON.stringify({url,title:'兰亭集序'}));
+    const cut=bytes.findIndex(byte=>byte>127)+1;
+    return new Response(new ReadableStream({start(stream) {
+      stream.enqueue(bytes.slice(0,cut));
+      stream.enqueue(bytes.slice(cut));
+      stream.close();
+    }}));
+  }
+  vm.runInNewContext(source,{document,window:win,location:{search},URL,URLSearchParams,fetch,
+    AbortController,TextDecoder,setTimeout:schedule,clearTimeout:id=>timers.delete(id)});
+  const pending=[...win.JiangshanFirstPage];
+  assert.equal(pending.length,2);
+  assert.equal(signals.length,2);
+  const names=pending.map(([url])=>url.slice(scope.length).split('?')[0].split('/').pop());
+  assert.ok(names.includes('guide.json'));
+  if (!search) assert.ok(names.includes('labels-00.json'));
+  else assert.match(names[0],/^[a-f0-9]{2}\.json$/);
+  if (stallAt) {
+    assert.equal(timers.size,4);
+    for (const {fn,ms} of timers) if (ms===stallAt) fn();
+    for (const [,entry] of pending) await assert.rejects(entry.ready,{name:'AbortError'});
+    assert.ok(signals.every(signal=>signal.aborted));
+  } else {
+    for (const [url,entry] of pending) {
+      const result=await entry.ready;
+      assert.equal(result.url,url);
+      assert.equal(result.title,'兰亭集序');
+    }
+    assert.equal(idleTimers.length,6); // two initial timers, four resets
+    assert.ok(signals.every(signal=>!signal.aborted));
+  }
+  assert.equal(timers.size,0);
+}
 async function test() {
+  await initialFiles('');
+  await initialFiles('?year=1233&bio=bai_pu&chapter=2&source=1');
+  await initialFiles('',30000);
+  await initialFiles('',120000);
   const {caches,fetches,emit,get,seed,respond}=site();
   const prior=owner+'@abcdef1212345678';
   const other='jiangshan-people:edition-1:/other/@abcdef1212345678';
