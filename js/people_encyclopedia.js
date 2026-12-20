@@ -8,7 +8,7 @@ import { showReadings } from './people_readings.js?v=63a4946f28';
 import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
-import { openLibrary } from './people_loader.js?v=2adea1b085';
+import { openLibrary } from './people_loader.js?v=3cfdb8455b';
 
 (() => {
 'use strict';
@@ -1279,7 +1279,7 @@ async function init() {
   pane = document.createElement('aside');
   pane.id = 'people-pane';
   pane.setAttribute('aria-label', '同时期人物百科');
-  pane.innerHTML = '<p class="people-note" role="status">正在加载人物资料…</p>';
+  pane.innerHTML = '<div id="people-wait"><p class="people-note" role="status">正在加载人物资料…</p></div>';
   const host = document.querySelector('#workspace-body');
   host.append(pane);
   host.classList.add('people-mode');
@@ -1369,6 +1369,8 @@ async function init() {
   } catch (err) {
     pane.innerHTML = `<div role="alert" class="people-note"><p>人物资料加载失败（${esc(err.message)}）。</p><button type="button">重新载入本页</button></div>`;
     pane.querySelector('button').onclick=()=>location.reload();
+  } finally {
+    window.dispatchEvent(new Event('jiangshan:reader-ready'));
   }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

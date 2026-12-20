@@ -722,6 +722,30 @@
   #folio-reader footer {padding-block:6px;max-height:18dvh}
 }
 
+/* On very slow connections, the current book can arrive ahead of the map. */
+#opening-text {
+  position:fixed;z-index:5000;left:50%;top:45%;transform:translate(-50%,-50%);
+  width:min(28em,calc(100vw - 40px));max-height:65vh;overflow:auto;box-sizing:border-box;
+  background:#faf6ed;color:#362b22;box-shadow:0 6px 28px #30251c24;
+  border-top:2px solid #963421;padding:1.3em 1.5em;
+  font:16px/1.85 var(--serif-stack);
+}
+#people-wait {overflow:auto}
+#people-wait #opening-text {
+  position:static;transform:none;width:100%;max-height:none;
+  box-shadow:none;background:transparent;border:0;padding:18px;
+}
+#opening-text h2 {font:600 1.21em/1.5 var(--serif-stack);letter-spacing:.03em;margin:0}
+#opening-text p {margin:.6em 0 .9em;white-space:pre-line;text-wrap:pretty}
+#opening-text small {display:block;color:#72543f;font:14px/1.6 var(--sans-stack)}
+#opening-text button {
+  background:transparent;border:0;min-height:44px;color:#8e3425;
+  font:inherit;padding:0 .3em;text-decoration:underline;text-underline-offset:3px
+}
+@media(max-height:480px){
+  #opening-text {padding:.65em 1.2em;top:46%;font-size:14px;line-height:1.5}
+}
+
 #map-progress {
   position:absolute;top:18%;left:50%;transform:translateX(-50%);pointer-events:none;
   z-index:12;padding:5px 10px;max-width:80%;border-radius:4px;
