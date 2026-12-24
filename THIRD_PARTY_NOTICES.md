@@ -10,6 +10,8 @@
 - 历史图像逐文件的来源、作者/署名、年代、许可和哈希见 data/people/portrait-sources.json，人物卡中亦可查看。历史旧画像、后世插图与照片分别标记；不表示真实相貌鉴定。列表与传记缩略图所用的 assets/people-previews 为对应原图的等比 WebP 小图，继承原文件的署名与许可，见各条 portrait_preview 与 portrait 所指文件。
 - 作品和章节中的图版使用标明为公有领域或 CC0 的文件。逐件题名、馆藏或署名、来源链接、原始文件标识、展示文件及预览的校验值见 `data/people/folio-sources.json`。为方便阅读另制缩略图，部分长卷采用图源提供的缩放版本。摹本与后世叙事画不能视作事件实录。
 - AI画像和3幅场景为本机 Qwen-Image 2.1 艺术生成，非历史图像或古址复原。未附模型权重；生成所用模型受 Qwen Research License（docs/QWEN_RESEARCH_LICENSE.txt）约束，不能据本仓库的代码许可证推断模型可无条件商用。
+- 站名与朝代题字所用的马善政体（Ma Shan Zheng）为 SIL Open Font License 1.1 字体，仅保留题字用到的字形，许可全文见 `assets/fonts/OFL.txt`。
+- 传记引文以殆知阁与漢籍リポジトリ（Kanripo）公开的古籍电子文本互校，页面链接指向维基文库的同书卷页或原句检索。
 - OpenCC 字符参考来自上游，其许可保留在 docs/OpenCC-LICENSE.txt。
 
 生平、作品解读、历史评价和后世创作分别呈现。历史评价为署名资料的转述。全库仍需持续校勘。发现错误可在本仓库 Issues 提出，并附可复核出处。

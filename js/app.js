@@ -519,23 +519,14 @@
 
     _activateOptionalWebfonts() {
       if (typeof window === 'undefined' || typeof document === 'undefined' || !document.querySelectorAll) return;
-      // Activate Google Fonts only after window.load (with media="print" onload="this.media='all'")
-      // so unreachable font hosts never block first paint, DOMContentLoaded, or load.
-      // Mainland China timezones route through the fonts.loli.net mirror since fonts.googleapis.com is TCP-blackholed.
+      // The title face is a small subset served from this site. Activate it after
+      // window.load so that it never competes with the map or the first biography.
+      // Everything else uses the installed Song and Hei faces: no third-party fonts.
       const run = () => {
-        let tz = '';
-        try {
-          tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').toLowerCase();
-        } catch (_) {}
-        const useCnMirror = /^asia\/(shanghai|chongqing|chungking|harbin|urumqi|kashgar)$/.test(tz);
+        if (navigator.connection?.saveData) return;
         document.querySelectorAll('link[data-font-href]').forEach((lnk) => {
-          let url = lnk.getAttribute('data-font-href');
-          if (!url || lnk.getAttribute('href')) return;
-          // Hundreds of CJK glyph ranges can arrive halfway through reading,
-          // moving paragraphs and labels. Use the installed Song/Hei faces.
-          if (this.origins && (!url.includes('Ma+Shan+Zheng') || navigator.connection?.saveData)) return;
-          if (useCnMirror) url = url.replace(/^https:\/\/fonts\.googleapis\.com\//, 'https://fonts.loli.net/');
-          lnk.setAttribute('href', url);
+          const url = lnk.getAttribute('data-font-href');
+          if (url && !lnk.getAttribute('href')) lnk.setAttribute('href', url);
         });
       };
       if (document.readyState === 'complete') setTimeout(run, 100);

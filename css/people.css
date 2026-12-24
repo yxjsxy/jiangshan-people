@@ -868,3 +868,6 @@
 }
 @media (max-width:374px) {.reading-wide-toggle span {display:none}}
 @media (prefers-reduced-motion:no-preference) {.era-bar summary::after {transition:transform .16s}}
+@media (max-height:490px) and (min-width:580px) {
+  #workspace-body.people-mode.reading-wide:has(.person-article) #people-pane {grid-column:1/-1;grid-row:1}
+}

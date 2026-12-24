@@ -28,7 +28,11 @@ jobs:
           node tests/test_reader.cjs
           node tests/test_cache.cjs
       - name: Export only the read-only site
-        run: python3 scripts/build_pages.py "$RUNNER_TEMP/reader"
+        run: |
+          # A pinned minifier for scripts and styles. The export also works without it.
+          npm install --no-save --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" esbuild@0.25.12 &&
+            export ESBUILD="$RUNNER_TEMP/tools/node_modules/.bin/esbuild" || echo '::warning::esbuild unavailable'
+          python3 scripts/build_pages.py "$RUNNER_TEMP/reader"
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

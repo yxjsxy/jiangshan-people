@@ -1,6 +1,7 @@
 """Export the public reader only, using version-controlled files from this repository."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import re
@@ -14,9 +15,14 @@ FILES = {
     'assets/terrain/index.json',
     'data/people/people.json', 'data/people/portrait-sources.json', 'data/people/folio-sources.json',
     'data/people/reader/short.json', 'data/people/reader/longer.json', 'data/people/reader/notes.json',
+    'data/people/reader/eras.json', 'assets/fonts/OFL.txt',
     'data/people/reader/guide.json', 'data/people/reader/index.json', 'data/people/reader/search.json', 'data/people/reader/works.json',
 }
-EXTENSIONS = {'.jpg', '.png', '.webp', '.svg', '.mp3'}
+EXTENSIONS = {'.jpg', '.png', '.webp', '.svg', '.mp3', '.woff2'}
+
+
+# Generated data in script form: nothing to gain from a minifier.
+DATA_SCRIPTS = {'atlas_boot.js', 'atlas_snapshots.js', 'china_geo_data.js', 'map_data.js', 'lore_core.js', 'lore_detail.js'}
 
 
 def included(path):
@@ -68,8 +74,10 @@ def write_reader_cache(out, directory, guide):
     assets = {}
     for path in [*(out/'js').rglob('*.js'), *(out/'css').glob('*.css'),
                  *(out/'assets').glob('terrain_relief*.webp')]:
-        digest = sha(path)
-        assets[path.relative_to(out).as_posix() + '?v=' + digest[:10]] = digest
+        # Pages refer to a script by the digest of its source. The exported copy
+        # may be minified, so its own digest is what the worker has to verify.
+        name = path.relative_to(out)
+        assets[name.as_posix() + '?v=' + sha(ROOT/name)[:10]] = sha(path)
     # A preview's filename already includes a content-derived key. Keep
     # originals, unvisited files and private/generated portraits out of cache.
     for item in directory['people']:
@@ -77,7 +85,7 @@ def write_reader_cache(out, directory, guide):
         if path and re.fullmatch(r'assets/people-previews/[0-9a-f]{20}\.webp', path):
             assets[path] = sha(out/path)
     root = out/'data/people/reader'
-    for key, version in {**directory['revisions'], **guide['volumes'], **guide['workSections'], 'notes': guide['notes'], 'guide': None, 'index': None}.items():
+    for key, version in {**directory['revisions'], **guide['volumes'], **guide['workSections'], 'notes': guide['notes'], 'eras': guide['eras']['version'], 'guide': None, 'index': None}.items():
         file = root / (key + '.json')
         digest = sha(file)
         assets[file.relative_to(out).as_posix()+'?v='+(version or digest[:10])] = digest
@@ -95,6 +103,27 @@ def write_reader_cache(out, directory, guide):
     if html.count('</body>') != 1:
         raise ValueError('Expected one reader body')
     (out/'index.html').write_text(html.replace('</body>', '<script>\n'+client+'</script>\n</body>'))
+
+
+def minify(out):
+    """Shrink programs and styles when esbuild is available. The site works without it."""
+    tool = os.environ.get('ESBUILD')
+    if not tool:
+        print('ESBUILD is not set. Scripts are exported as written.')
+        return
+    files = [p for p in (out/'js').glob('*.js') if p.name not in DATA_SCRIPTS] + [*(out/'css').glob('*.css')]
+    before = sum(p.stat().st_size for p in files)
+    for path in files:
+        source = path.relative_to(out).as_posix()
+        note = f'/*! Jiangshan People. Readable source: https://github.com/yxjsxy/jiangshan-people/blob/main/{source} See NOTICE. */'
+        kind = path.suffix[1:]
+        text = subprocess.run([tool, '--minify', '--charset=utf8', '--target=es2022', '--legal-comments=none',
+                               f'--loader={kind}', f'--banner={note}'], input=path.read_bytes(),
+                              capture_output=True, check=True, timeout=60).stdout
+        if len(text) < 200 and path.stat().st_size > 2000:
+            raise ValueError('Unexpected minifier output for ' + source)
+        path.write_bytes(text)
+    print(f'Minified {len(files)} files, {before} to {sum(p.stat().st_size for p in files)} bytes')
 
 
 def main(out):
@@ -130,6 +159,8 @@ def main(out):
             raise ValueError('Missing or stale captions ' + key)
     if json.loads((out/'data/people/reader/notes.json').read_text())['version'] != guide['notes']:
         raise ValueError('Stale reading notes')
+    if json.loads((out/'data/people/reader/eras.json').read_text())['version'] != guide['eras']['version']:
+        raise ValueError('Stale period overviews')
     for key in ('short','longer'):
         section = out/'data/people/reader'/(key+'.json')
         if json.loads(section.read_text())['version'] != guide['workSections'][key]:
@@ -154,6 +185,7 @@ def main(out):
                 for field in ('file', 'preview'):
                     if not (out / plate[field]).is_file():
                         raise FileNotFoundError(plate[field])
+    minify(out)
     write_reader_cache(out, directory, guide)
     version = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     status = {'mode': 'read-only', 'commit': version, 'people': len(people),
