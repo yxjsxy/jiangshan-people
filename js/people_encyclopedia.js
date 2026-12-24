@@ -2,14 +2,15 @@
 /* Sourced historical catalog; extends the original atlas without replacing its map. */
 import './people_life_story.js?v=612b877f97';
 import './people_journey.js?v=17e444580c';
-import './people_timeline.js?v=27bcfa459f';
+import './people_timeline.js?v=c796755749';
 
 import { showReadings } from './people_readings.js?v=63a4946f28';
 import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=9834324363';
-import { openLibrary } from './people_loader.js?v=9daec82fac';
+import { lifeLine, bindLife } from './people_life_play.js?v=ecd0c9f862';
+import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
 (() => {
 'use strict';
@@ -88,6 +89,7 @@ let query = '', searching = false, savedScroll = 0, fromArticle = false, opener;
 let chronicle, chronicleOrigin = null, listYear = null;
 let readingPosition = null;
 let eraOpen = null;
+let landscape = {sync() {}, clear() {}}, life = null;
 // Hide the map to read, or put it back. A phone starts with the text at full
 // height: its map would leave barely a dozen lines. The choice is remembered.
 const wideKey = () => app._isMobileViewport() ? 'jiangshan-reading-phone' : 'jiangshan-reading-wide';
@@ -295,6 +297,30 @@ function row(data) {
     <span class="entry-text"><span class="entry-top"><strong>${esc(identity(p))}</strong><small>${esc(era || timespan(p))}</small></span>
     ${captionHTML(data,era)}</span>${icon('next')}</button>`;
 }
+// What happened in the chosen year, as the atlas and the period overview tell it.
+function yearStory() {
+  const d = app.dynasties[app.dynastyIdx];
+  const events = d?.isSiteMap ? [] : (d?.milestones || []).filter(m => m.year === app.year).map(m => app.milestoneHeadline(d,m));
+  const turns = (library.eraRows || []).flatMap(era => era.turns).filter(t => t.year === app.year);
+  const land = library.landscape.find(l => l.year === app.year);
+  const named = [...events,...turns.map(t => t.title)].join('；');
+  return {named, land:land?.text, ids:new Set(turns.flatMap(t => t.people.map(q => q.id))),
+    headline:d?.isSiteMap ? '' : events.join('；') || turns[0]?.title || land?.title || ''};
+}
+// The people of the event stay on top. Their contemporaries follow in an order
+// that does not change with the year, so the eye can keep its place during playback.
+function yearRows(rows) {
+  if (app.year < -841) return rows.map(row).join('');
+  const {named, ids, headline, land} = yearStory();
+  const heading = headline ? `<h3 class="year-story"><span>${esc(formatReaderYear(app.year))}</span>${esc(headline)}</h3>${land ? `<p class="year-land">${esc(land)}</p>` : ''}` : '';
+  const cast = timeline.cast(rows,named,ids);
+  const recorded = timeline.company(rows.filter(r => timeline.onRecord(r) && !cast.includes(r)),app.year);
+  const rest = timeline.company(rows.filter(r => !cast.includes(r) && !recorded.includes(r)),app.year);
+  if (!headline) return [...cast,...recorded,...rest].map(row).join('');
+  const part = (label,items) => items.length ? `<h3 class="year-others">${label}</h3>${items.map(row).join('')}` : '';
+  return `<section class="year-focus" aria-label="${esc(formatReaderYear(app.year))}的当事人">${heading}
+    ${cast.map(row).join('')}</section>${part('同一年里',recorded)}${part('同时期的人',rest)}`;
+}
 // Shared by both views. The body of a period is one small file, read on demand.
 function bindEras(host, redraw, open) {
   host.addEventListener('toggle', e => {
@@ -415,8 +441,9 @@ function results() {
   if (container.firstElementChild) container.scrollTop=0;
   const more = local ? '<button type="button" data-search-everywhere>继续查找相关作品和史料</button>' : '';
   const bars = query.trim() ? '' : wiki.eraBars(library.directory,library.eraRows,app.year,eraOpen);
-  container.innerHTML = lookupGroups() + bars + periodNote() + notice + (rows.map(row).join('') || (partial ? '' : `<p class="people-empty">${empty}</p>`)) + more +
-    `<footer class="people-foot">${app.year < -841 ? '按时期收录，不代表同年在世。' : rows.some(r=>r.p.witness_period) ? '含按史事背景归组的人物，点开可查依据。' : '按生卒、纪年或可考活动列出。'}${PUBLIC_MODE?'<a href="PUBLIC_ABOUT.html" target="_blank" rel="noopener">版本与来源</a>':''}</footer>`;
+  const people = query.trim() ? rows.map(row).join('') : yearRows(rows);
+  container.innerHTML = lookupGroups() + bars + periodNote() + notice + (people || (partial ? '' : `<p class="people-empty">${empty}</p>`)) + more +
+    `<footer class="people-foot">${app.year < -841 ? '按时期收录，不代表同年在世。' : rows.some(r=>r.p.witness_period) ? '含按史事背景归组的人物，点开可查依据。' : '按生卒、纪年或可考活动列出，当年有事的人在前。'}${PUBLIC_MODE?'<a href="PUBLIC_ABOUT.html" target="_blank" rel="noopener">版本与来源</a>':''}</footer>`;
   const pending = [...container.querySelectorAll('.entry-intro.waiting')];
   if (!pending.length) return;
   const waiting = new Map(rows.map(r=>[r.p.id,r]));
@@ -446,6 +473,7 @@ function results() {
 function list(restore=false) {
   ++readingTicket;
   clearReadingPin();
+  leaveLife();
   selected = null;
   readingPosition = null;
   listYear = app.year;
@@ -834,8 +862,15 @@ function backToResults() {
   if (query.trim()) articleYear(listYear);
   list(true);
 }
+// The film of one life ends with its page.
+function leaveLife() {
+  const last = life;
+  life = null;
+  last?.leave();
+}
 function detail(p, focus=false, params=null) {
   const ticket = ++readingTicket;
+  leaveLife();
   const cached = library.cached(p.id);
   if (cached) return renderDetail(cached,focus,params);
   clearReadingPin();
@@ -918,6 +953,7 @@ function renderDetail(p, focus, params) {
       <span>${esc(p.historical_portrait?.display_type||'艺术想象')} ↗</span></button></figure></div>
     ${p.brief ? `<p class="person-lead">${prose(window.buildPeopleTimeline.identityLine(p))}。</p>` : ''}
     <p class="reading-moment">${momentMarkup(highlight)}</p>
+    ${lifeLine(p,{esc,year})}
     ${wiki.card(p,timeline,app.year,window.innerWidth>900)}
     ${story?`<h3 class="life-title">${lifeHeading(p.life_story.title)}</h3><p class="life-intro">${lead}</p>`:
       compact?'':`<p class="person-bio">${prose(p.bio)} ${sourceLink(p)}</p>`}`;
@@ -1010,6 +1046,8 @@ function renderDetail(p, focus, params) {
         const bounds = section.getBoundingClientRect();
         if (bounds.top <= line && bounds.bottom >= line) chapter = button;
       }
+      const told = chapter?.dataset.section.match(/^#life-chapter-(\d+)$/)?.[1];
+      if (told) life?.seen(Number(told));
       for (const {button} of outlineItems) {
         if (button === chapter) button.setAttribute('aria-current','location');
         else button.removeAttribute('aria-current');
@@ -1071,6 +1109,12 @@ function renderDetail(p, focus, params) {
     showReadingPin(button,stop,p.itinerary);
     app._panToward(...stop.coord);
   });
+  life = bindLife(article,p,{app,esc,year,
+    turnTo:chapterYear,
+    open:i => { if (p.life_story.chapters[i].year) chapterYear(p.life_story.chapters[i].year); openSection('#life-chapter-'+i); },
+    showMap:() => { if (isWide()) setWide(false,false); },
+    pin:(node,stop,past) => { clearReadingPin(); showReadingPin(node,stop,past); },
+    unpin:clearReadingPin});
   article.addEventListener('click', e => {
     const b = e.target.closest('[data-related]');
     if (b) followPerson(p,article,b);
@@ -1445,6 +1489,43 @@ async function init() {
       if (pane.hidden && !['event','person','polity','trace'].some(k=>p.has(k))) p.set('view','chronicle');
       return p;
     };
+    // Rivers and coasts wait until the first page is up, or until playback asks for them.
+    let landRequest;
+    const readLand = () => landRequest ||= import('./people_landscape.js?v=8ea6b440b0').then(({installLandscape}) => {
+      landscape = installLandscape(app,library,{esc,formatYear:formatReaderYear});
+      if (!selected && !fromArticle) followLand();
+    }).catch(() => { landRequest = null; });
+    // One play button. On a biography it plays that life, elsewhere the timeline.
+    const {startAutoplay, stopAutoplay, _updateAutoplayUi} = app;
+    app.startAutoplay = function(...args) {
+      if (life && !pane.hidden && !this.challenge && !this.activePerson) return life.play();
+      readEras();
+      readLand();
+      return startAutoplay.apply(this,args);
+    };
+    app.stopAutoplay = function(...args) {
+      life?.pause();
+      return stopAutoplay.apply(this,args);
+    };
+    app._updateAutoplayUi = function(...args) {
+      _updateAutoplayUi.apply(this,args);
+      if (life && !pane.hidden && !this.playing && !this.lifePlaying)
+        document.querySelector('#act-autoplay').title = '播放'+(selected?.name || '')+'的一生（空格）';
+    };
+    // Turning points name more of the people in an event. They come after the first page.
+    const readEras = () => library.eraRows ? null : library.eras().then(() => {
+      const view = !pane.hidden && !selected && !query.trim() && pane.querySelector('.people-results');
+      if (view && !view.scrollTop && !view.contains(document.activeElement)) results();
+    }).catch(()=>{});
+    window.addEventListener('jiangshan:reader-ready',() => setTimeout(readLand,900),{once:true});
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(readEras),3500);
+    let landTimer;
+    function followLand() {
+      clearTimeout(landTimer);
+      if (app.isScrubbing) return landTimer = setTimeout(followLand,240);
+      landscape.sync();
+      if (app.landscapeYears?.some(([y]) => y === app.year)) readEras();
+    }
     const jump = app.jumpToYear;
     app.jumpToYear = function(...args) {
       const before = this.year;
@@ -1457,9 +1538,13 @@ async function init() {
           chronicleOrigin = null;
           listYear = null;
           trail.length = 0;
+          // A reader who scrolled down during playback keeps that place.
+          const top = this.playing ? pane.querySelector('.people-results')?.scrollTop : 0;
           if (!pane.hidden) list();
+          if (top) pane.querySelector('.people-results').scrollTop = top;
         }
         if (pane.hidden) syncChronicle();
+        if (fromArticle) landscape.clear(); else followLand();
       }
       return result;
     };
@@ -1474,6 +1559,8 @@ async function init() {
     const showPeople = userChoseView ? !pane.hidden :
       !!bio || (!mapLink && initialParams.get('view') !== 'chronicle');
     toggle(showPeople, {mapOnly:mapLink && !showPeople, initial:true, skipList:!!bio});
+    // The atlas opened its callout before this pane existed. Judge it again by the year.
+    if (showPeople && !mapLink) app._syncAutoMilestoneBalloon(app.dynasties[app.dynastyIdx]);
     if (bio && showPeople) detail(bio,false,initialParams);
     else if (!userChoseView && !mapLink && !app.embed && initialParams.get('read')==='1' &&
       catalog.read_together?.[app.year]) openReadings(app.year);

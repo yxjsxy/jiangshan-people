@@ -22,6 +22,25 @@
     const short = p.brief?.replace(/^(?:(?:名|字|号|姓|本名|原名)[^，。；]{1,9}，)+/u,'');
     return short && short.length > 5 ? short : p.brief;
   }
+  // How much this edition can say about a person: chapters, works, appraisals and ties. It
+  // stands in for prominence, so that a long list opens with the best documented lives.
+  function weigh(p) {
+    const life = p.life_story;
+    return (life ? life.chapters.length + 2*life.works.length + 3*(life.appraisals?.length || 0) : 0) +
+      (p.connections?.length || 0) + (p.portrait_available ? 2 : 0);
+  }
+  // A temple name such as 太祖 fits several rulers at once. Only a name that
+  // points to one person may put somebody into the story of an event.
+  const TEMPLE = /^(?:.祖|.宗|.帝|.王|太上皇|太子|皇帝|天子|皇后|太后|国师|丞相)$/u;
+  function mentioned(p, text) {
+    let first = Infinity;
+    for (const name of [p.name,p.personal_name,...(p.aliases || [])]) {
+      if (!name || name.length < 2 || TEMPLE.test(name)) continue;
+      const i = text.indexOf(name);
+      if (i >= 0 && i < first) first = i;
+    }
+    return first;
+  }
   // These fields are the sole inputs to the list, chronology and ranking.
   // Never expose citations, chapter bodies or work transcriptions in this file.
   function brief(p) {
@@ -29,7 +48,7 @@
     // The list answers "who is this?". The narrative opening stays in the article.
     const bio = identityLine(p) || p.bio;
     const row = {id, name, personal_name, aliases, birth, death, bio, filter_start, filter_end, profile_level,
-      succession_order, openYear:preferredYear(p) ?? null};
+      succession_order, openYear:preferredYear(p) ?? null, weight:weigh(p)};
     if (p.reading_groups?.length) row.groupTitles = p.reading_groups.map(g=>g.title);
     if (p.approximate_dates) row.approximate_dates = true;
     if (p.disputed_dates) row.disputed_dates = true;
@@ -326,6 +345,26 @@
         || (a.p.succession_order ?? 999) - (b.p.succession_order ?? 999)
         || a.p.name.localeCompare(b.p.name,'zh-CN'));
     }
+    // The people of an event: named in its headline, or listed with the turning point. Then
+    // whoever else has a dated record of that very year.
+    function cast(rows, text='', ids=new Set()) {
+      const found = [];
+      for (const row of rows) {
+        if (row.inheritedEra) continue;
+        const i = mentioned(row.p,text);
+        if (i < Infinity || ids.has(row.p.id)) found.push([Math.min(i,text.length),row]);
+      }
+      return found.sort((a,b)=>a[0]-b[0]).map(([,row])=>row);
+    }
+    const onRecord = row => !row.inheritedEra && ['life','journey','connection'].includes(row.moment?.kind);
+    // Everyone else, in an order that does not depend on the year. As the timeline
+    // advances, a name moves only when somebody is born or dies.
+    function company(rows, year) {
+      const minor = ({p}) => p.birth != null && year - p.birth < 14 ? 1 : 0;
+      return [...rows].sort((a,b) => a.inheritedEra-b.inheritedEra || minor(a)-minor(b) ||
+        (b.p.weight ?? 0)-(a.p.weight ?? 0) || (a.p.filter_start ?? 9999)-(b.p.filter_start ?? 9999) ||
+        a.p.name.localeCompare(b.p.name,'zh-CN'));
+    }
     function readingsAt(year) {
       const rows = at(year).filter(row => !row.inheritedEra);
       const dated = rows.filter(r => r.moment && !['period','date','estimated'].includes(r.moment.kind));
@@ -339,7 +378,7 @@
       };
     }
     const groupTitles = [...groups.values()].sort((a,b)=>a.start-b.start).map(g=>g.title);
-    return {at, byId, readingsAt, identifies, groupTitles, pack, attachSearch, attachWorks, attachLonger, attachLabels, locate,
+    return {at, byId, readingsAt, cast, company, onRecord, identifies, groupTitles, pack, attachSearch, attachWorks, attachLonger, attachLabels, locate,
       get worksReady() {return worksReady;}, get proseReady() {return proseReady;},
       get searchable() {return worksReady && proseReady;} };
   }

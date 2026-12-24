@@ -95,7 +95,9 @@
     "briefs": 1051,
     "appreciations": 685,
     "eras": 21,
-    "era_turns": 137
+    "era_turns": 137,
+    "fortune_lives": 101,
+    "landscape": 9
   },
   "atlas_edition": {
     "commit": "c0ae7a3181aa605f6f223c4f9077f97066a8772d",

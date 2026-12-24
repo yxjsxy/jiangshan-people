@@ -303,6 +303,38 @@ class Editor:
             assert b['from'] in (a['to'] + 1, a['to'] + 2, a['to']) or b['id'] in ('sui', 'yuan'), (a['id'], b['id'])
         self.data['eras'] = eras
 
+    def landscape(self):
+        """河道、湖泊与海岸改变的年份，说明各附出处。"""
+        items = []
+        for _, year, title, text, refs in rows('landscape.txt'):
+            entries = [self.passages[ref] for ref in refs.split(';')]
+            items.append({'year': int(year), 'title': title, 'text': text, 'sources': [
+                {k: e[k] for k in ('title', 'url', 'locator')} for e in entries]})
+        assert [i['year'] for i in items] == sorted({i['year'] for i in items})
+        self.data['landscape'] = items
+
+    def fortunes(self):
+        """人生起落。每一点对应传记的一章，依据就是那一章的正文与出处。"""
+        life = None
+        for p in self.people:
+            (p.get('life_story') or {}).pop('fortunes', None)
+        for f in rows('fortunes.txt'):
+            if f[0] == 'P':
+                person = self.by_id[f[1]]
+                assert person['name'] == f[2], f
+                life = person['life_story']
+                life['fortunes'] = []
+                continue
+            index, level, label, title = int(f[0]) - 1, int(f[1]), f[2], f[3]
+            # 章节次序若有变动，标题对不上就停下来，不让起落挂错地方。
+            assert life['chapters'][index]['title'] == title, f
+            assert -3 <= level <= 3 and 1 < len(label) < 7, f
+            life['fortunes'].append([index, level, label])
+        for p in self.people:
+            points = (p.get('life_story') or {}).get('fortunes')
+            if points is not None:
+                assert [i for i, *_ in points] == list(range(len(p['life_story']['chapters']))), p['name']
+
     def publication(self):
         path = ROOT / 'PUBLICATION.json'
         info = json.loads(path.read_text())
@@ -318,6 +350,7 @@ class Editor:
                  dated_chapters=sum(ch['year'] is not None for v in lives for ch in v['chapters']),
                  briefs=sum(bool(p.get('brief')) for p in self.people),
                  appreciations=sum(bool(w.get('appreciation')) for v in lives for w in v['works']),
+                 fortune_lives=sum(bool(v.get('fortunes')) for v in lives), landscape=len(self.data['landscape']),
                  eras=len(self.data['eras']), era_turns=sum(len(e['turns']) for e in self.data['eras']))
         path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + '\n')
         return c
@@ -329,6 +362,8 @@ class Editor:
         self.facts()
         self.appreciations()
         self.eras()
+        self.landscape()
+        self.fortunes()
 
     def run(self):
         self.apply()
