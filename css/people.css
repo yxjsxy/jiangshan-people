@@ -871,3 +871,106 @@
 @media (max-height:490px) and (min-width:580px) {
   #workspace-body.people-mode.reading-wide:has(.person-article) #people-pane {grid-column:1/-1;grid-row:1}
 }
+
+/* The year in the list: the event, its people, then everyone else. */
+.year-story {margin:0;padding:12px 18px 10px;font:600 16.5px/1.65 var(--serif-stack);color:#33261c;text-wrap:pretty}
+.year-story span {color:#8c3426;margin-right:9px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.year-focus {background:#f6efe0;border-bottom:1px solid #cdbfa9;box-shadow:inset 3px 0 #a5452f}
+.year-focus .person-entry:last-child {border-bottom:0}
+.year-others {margin:0;padding:12px 18px 6px;font:600 13px/1.6 var(--serif-stack);color:#705c49;letter-spacing:.12em}
+
+/* Rivers, lakes and coasts that moved. */
+#landscape-change {pointer-events:none;--u:.5}
+#landscape-change path {fill:none}
+#landscape-change .land-sea {fill:#5f93a4;fill-opacity:.2;stroke:#3f7486;stroke-width:calc(1.3px*var(--u));stroke-dasharray:calc(3px*var(--u)) calc(4px*var(--u))}
+#landscape-change .land-lake {fill:#6aa0ae;fill-opacity:.34;stroke:#7a4b22;stroke-width:calc(1.6px*var(--u));stroke-dasharray:calc(4px*var(--u)) calc(4px*var(--u))}
+#landscape-change .land-lake-new {fill:#2f7f9d;fill-opacity:.5;stroke:#1f6c8a;stroke-width:calc(1.4px*var(--u))}
+#landscape-change .land-old {stroke:#9a5a1f;stroke-width:calc(3.2px*var(--u));stroke-dasharray:calc(7px*var(--u)) calc(6px*var(--u));stroke-linejoin:round;opacity:.9}
+#landscape-change .land-new {stroke:#0f6b98;stroke-width:calc(4.2px*var(--u));stroke-linecap:round;stroke-linejoin:round}
+#landscape-change text {font:600 13px var(--serif-stack);fill:#7c4413;stroke:#f7f1e3;stroke-width:3.4px;paint-order:stroke;stroke-linejoin:round}
+@media (prefers-reduced-motion:no-preference) {
+  #landscape-change .land-new {stroke-dasharray:1 1;animation:land-flow 2.8s .7s ease-in-out both}
+  #landscape-change .land-lake {animation:land-dry 3.4s .7s ease-out both}
+  @keyframes land-flow {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+  @keyframes land-dry {from {fill-opacity:.85} to {fill-opacity:.12}}
+  .year-focus .year-story {animation:year-in .5s ease-out}
+  @keyframes year-in {from {opacity:.2} to {opacity:1}}
+}
+#landscape-note {position:absolute;z-index:8;left:60px;top:12px;width:min(430px,calc(100% - 76px));box-sizing:border-box;padding:12px 34px 10px 16px;background:#fbf7edf2;border:1px solid #cdbb9f;border-radius:10px;box-shadow:0 6px 20px #3b281522;color:#3c2f24;font-size:14px;line-height:1.75}
+#landscape-note p {margin:0}
+#landscape-note .land-title {font:600 17px/1.6 var(--serif-stack);margin-bottom:3px;text-wrap:balance}
+#landscape-note summary {cursor:pointer;list-style:none}
+#landscape-note summary::-webkit-details-marker {display:none}
+#landscape-note summary:focus-visible {outline:2px solid #983a2c;outline-offset:2px}
+.year-land {margin:-4px 0 0;padding:0 18px 12px;font:15px/1.85 var(--serif-stack);color:#46362a}
+@media (min-width:901px) {.year-land {display:none}}
+#landscape-note .land-title span {color:#8c3426;margin-right:8px;font-variant-numeric:tabular-nums}
+#landscape-note .land-key {display:flex;flex-wrap:wrap;gap:2px 13px;margin-top:6px;font-size:12.5px;color:#65523f;align-items:center}
+#landscape-note .land-key i {display:inline-block;width:22px;height:0;border-top:3px solid #0f6b98;margin-right:5px;vertical-align:middle}
+#landscape-note .land-key .key-old {border-top:3px dashed #9a5a1f}
+#landscape-note .land-key .key-lake,#landscape-note .land-key .key-sea {height:9px;border:1px dashed #7a4b22;background:#6aa0ae55;box-sizing:border-box}
+#landscape-note .land-key .key-sea {border-color:#3f7486}
+#landscape-note a {color:#813728;text-underline-offset:3px;text-decoration-color:#c7ac96}
+#landscape-note .land-steps {display:flex;flex-wrap:wrap;gap:0 16px;margin-top:2px}
+#landscape-note button {background:none;border:0;padding:0;min-height:30px;font:13px var(--sans-stack);color:#8c3426;cursor:pointer}
+#landscape-note button:hover {text-decoration:underline;text-underline-offset:4px}
+#landscape-note button:focus-visible {outline:2px solid #983a2c;outline-offset:2px}
+#landscape-note .land-close {position:absolute;right:3px;top:3px;width:34px;height:34px;font-size:19px;text-decoration:none}
+#viewport-frame.has-landscape :is(#milestone-balloon,#gesture-guide) {display:none}
+.layers-popover .land-menu {width:100%;text-align:left;background:none;border:0;padding:4px 2px;min-height:36px;font:600 14px var(--sans-stack);color:#8c3426;cursor:pointer}
+.layers-popover .land-menu small {font-weight:400;font-size:12px;color:#705c49;margin-left:4px}
+.layers-popover .land-menu:hover {text-decoration:underline;text-underline-offset:4px}
+
+/* One life: the curve above the text, and the bar that travels with it. */
+.life-line {margin:14px 0 6px;padding:12px 0 10px;border-top:1px solid #d9cebd}
+.life-line-top {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.life-line h3 {margin:0;font:600 16px/1.6 var(--serif-stack);color:#3b2c21}
+#people-pane .life-play {display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 13px;border:1px solid #b4543f;border-radius:20px;background:#fbf5e9;color:#8c3426;font:600 14px var(--sans-stack);cursor:pointer}
+#people-pane .life-play:hover {background:#8c3426;color:#fff8ec}
+#people-pane .life-play small {font-weight:400;font-size:12px;opacity:.85}
+#people-pane :is(.life-play,.life-point,.life-now button,.life-pause):focus-visible {outline:2px solid #983a2c;outline-offset:2px}
+.life-curve {position:relative;height:118px;margin:20px 8px 6px}
+.life-curve svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.life-curve line {stroke:#cbbca6;stroke-width:1;stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.life-curve path,.life-track path {fill:none;stroke:#a88f74;stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+#people-pane .life-point {position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;padding:0;border:0;background:none;cursor:pointer;min-height:0}
+.life-point::before {content:"";position:absolute;left:8px;top:8px;width:10px;height:10px;border-radius:50%;box-sizing:border-box;background:#f4ecdc;border:2px solid #8d7a64}
+.life-point.is-up::before {background:#b3452f;border-color:#b3452f}
+.life-point.is-down::before {background:#3d6277;border-color:#3d6277}
+.life-point:hover::before,.life-point.is-now::before {transform:scale(1.45);box-shadow:0 0 0 3px #f1e6d1}
+.life-point span {position:absolute;left:50%;bottom:22px;transform:translateX(-50%);white-space:nowrap;font:600 12.5px/1.3 var(--sans-stack);color:#8c3426;pointer-events:none}
+.life-point.is-down span {bottom:auto;top:23px;color:#2f5468}
+.life-point.at-start span {left:6px;transform:none}
+.life-point.at-end span {left:auto;right:6px;transform:none}
+.life-ends {display:flex;justify-content:space-between;font-size:12px;color:#705c49;margin:16px 4px 0;font-variant-numeric:tabular-nums}
+.life-now {display:flex;align-items:baseline;gap:0 7px;margin:6px 0 0;font-size:14px;white-space:nowrap}
+#people-pane .life-now button {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.life-now b {color:#8c3426}
+#people-pane .life-now button {border:0;background:none;padding:2px 0 2px 10px;font:14px var(--sans-stack);color:#6d2e1f;text-decoration:underline;text-decoration-color:#c7ac96;text-underline-offset:4px;cursor:pointer;text-align:left}
+.life-basis {margin:6px 0 0;font-size:12.5px;line-height:1.75;color:#705c49}
+.life-line.is-plain {border-top:0;padding:0;margin:10px 0 4px}
+.life-player {position:sticky;top:0;z-index:7;display:grid;grid-template-columns:40px minmax(0,1fr) 34%;gap:0 10px;align-items:center;margin:0 -8px;padding:6px 8px;background:#f4ecdc;border-bottom:1px solid #cdbfa9;box-shadow:0 5px 12px #3b281512}
+#people-pane .life-pause {width:38px;height:38px;min-height:0;border-radius:50%;border:0;background:#a5452f;color:#fff8ec;display:grid;place-items:center;cursor:pointer;padding:0}
+.life-told {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;font-size:13px;line-height:1.5;align-items:baseline}
+.life-told b {color:#8c3426;font-variant-numeric:tabular-nums}
+.life-told em {font-style:normal;font-weight:600;color:#33261c}
+.life-told span {grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#5d4a39}
+.life-track {position:relative;height:36px}
+.life-track:not(:has(svg)) {border-top:2px solid #cbbca6;height:0}
+.life-track svg {width:100%;height:100%;overflow:visible}
+.life-track i {position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#a5452f;box-shadow:0 0 0 3px #f4ecdc;top:50%}
+.life-track:not(:has(svg)) i {top:-1px}
+.is-life-playing .life-bar,.is-life-playing > .person-main > .reading-nav {display:none}
+.life-chapters li.is-told {background:linear-gradient(90deg,#f0e4cd,#f4ecdc00);box-shadow:-10px 0 0 #f0e4cd,-13px 0 0 #a5452f}
+@media (prefers-reduced-motion:no-preference) {
+  .life-track i {transition:left .9s ease,top .9s ease}
+  .life-chapters li {transition:background .5s,box-shadow .5s}
+}
+@media (max-width:900px) {
+  #landscape-note {left:54px;top:8px;width:calc(100% - 62px);padding:8px 30px 6px 12px;font-size:13px;line-height:1.6}
+  #landscape-note .land-title {font-size:15px;margin:0}
+  #landscape-note .land-key {margin-top:3px;font-size:12px}
+  .year-story {padding:11px 14px 9px;font-size:16px}
+  .year-others {padding-inline:14px}
+}
+@media (pointer:coarse) {#people-pane .life-point {width:32px;height:32px;margin:-16px 0 0 -16px} .life-point::before {left:11px;top:11px}}

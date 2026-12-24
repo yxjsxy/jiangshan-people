@@ -58,12 +58,18 @@
   };
   // Timeline autoplay is event-driven: the playhead jumps from one node to the next (every
   // milestone year plus every territory-snapshot boundary) instead of crawling through the
-  // ~1,950 calendar years where nothing changes. An ordinary event stays up long enough to
-  // read its headline; a node that redraws the map (isMapChange, dynasty opening, snapshot
-  // switch) holds longer so the border diff can be seen. Playback speed scales the tick.
+  // ~1,950 calendar years where nothing changes. An event stays up for as long as its
+  // headline takes to read. A turning point, a redrawn border and a shifted river or coast
+  // each add time to look at the map. Playback speed scales the tick.
   const AUTOPLAY_TICK_MS = 280;
-  const AUTOPLAY_EVENT_TICKS = 4;
-  const AUTOPLAY_MAP_CHANGE_TICKS = 10;
+  const DWELL_LOOK_MS = 1100;
+  const DWELL_PER_CHAR_MS = 105;
+  const DWELL_MIN_MS = 2600;
+  const DWELL_TEXT_MAX_MS = 5600;
+  const DWELL_MAP_CHANGE_MS = 1300;
+  const DWELL_TURN_MS = 1200;
+  // The part of the sheet a realm is framed in. The steppe empires run off the paper.
+  const TERRITORY_LIMIT = [60, -38, 1036, 690];
   const PERSON_AUTOPLAY_STEP_MS = 2600;
   const PLAY_SPEED_STEPS = [1, 2, 4, 0.5];
 
@@ -456,7 +462,7 @@
         this.hasSeenTraceHint = false;
       }
 
-      this.camera = this._getDefaultCamera();
+      this.camera = this._homeCamera = this._getBaseCamera();
       this.flyRaf = null;
       this.dragState = null;
       this.didPan = false;
@@ -1260,6 +1266,8 @@
     }
 
     _recordGestureMove() {
+      // Dragging, pinching or zooming takes the camera out of the film's hands.
+      this._playFollow = false;
       if (!this._bootDone || this.hasDismissedGestureGuide) return;
       this._gestureMoved = true;
       this._checkDismissGestureGuide();
@@ -1311,7 +1319,119 @@
       return 0.7;
     }
 
+    // The realms of the snapshot now on the map: every ruler of the age and the regions it
+    // administered, but not the foreign neighbours that fill the edges of the sheet.
+    _territoryBox(snap = this.lastRenderedSnap) {
+      if (!snap || !Array.isArray(snap.polities)) return null;
+      if (!this._territoryBoxes) this._territoryBoxes = new WeakMap();
+      if (this._territoryBoxes.has(snap)) return this._territoryBoxes.get(snap);
+      let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const pol of snap.polities) {
+        if (!pol.shape || pol.role === 'neighbor') continue;
+        const polys = pol.shape.type === 'Polygon' ? [pol.shape.coordinates] : pol.shape.coordinates || [];
+        for (const poly of polys) {
+          for (const pt of (poly && poly[0]) || []) {
+            const [sx, sy] = this.projector.toScreen(pt[0], pt[1]);
+            if (sx < minX) minX = sx;
+            if (sx > maxX) maxX = sx;
+            if (sy < minY) minY = sy;
+            if (sy > maxY) maxY = sy;
+          }
+        }
+      }
+      const [west, north, east, south] = TERRITORY_LIMIT;
+      const box = Number.isFinite(minX)
+        ? [Math.max(west, minX), Math.max(north, minY), Math.min(east, maxX), Math.min(south, maxY)]
+        : null;
+      this._territoryBoxes.set(snap, box);
+      return box;
+    }
+
+    // Home position of the map. The familiar close view as long as the realm fits inside it,
+    // otherwise a frame wide enough for the whole territory of 盛唐, 元 or 清.
     _getDefaultCamera() {
+      const base = this._getBaseCamera();
+      if (this.dynasties?.[this.dynastyIdx]?.isSiteMap || this.challenge || !this.svg) return base;
+      const box = this._territoryBox();
+      if (!box) return base;
+      const [minX, minY, maxX, maxY] = box;
+      const aspect = this._getViewportAspect();
+      const seenW = Math.max(base.w, base.h / aspect);
+      const seenH = seenW * aspect;
+      const left = base.x + (base.w - seenW) * 0.5;
+      const top = base.y + (base.h - seenH) * 0.5;
+      const slack = seenW * 0.03;
+      if (
+        minX >= left - slack &&
+        maxX <= left + seenW + slack &&
+        minY >= top - slack &&
+        maxY <= top + seenH + slack
+      ) {
+        return base;
+      }
+      const w = Math.max(seenW, (maxX - minX) * 1.05, ((maxY - minY) * 1.05) / aspect);
+      const h = w * aspect;
+      // Stay on the relief sheet (-80…1080 by -40…740) where there is room to do so.
+      const inside = (centre, size, from, to) =>
+        size >= to - from
+          ? (from + to - size) * 0.5
+          : Math.max(from, Math.min(to - size, centre - size * 0.5));
+      return {
+        x: inside((minX + maxX) * 0.5, w, -80, 1080),
+        y: inside((minY + maxY) * 0.5, h, -40, 740),
+        w,
+        h,
+        zoom: 1000 / w,
+      };
+    }
+
+    // The camera follows the borders only while it is still where the atlas put it. A reader who
+    // has panned or zoomed keeps that view until 复位视图 or the next playback.
+    _atHomeCamera() {
+      const home = this._homeCamera;
+      const cam = this._cameraTarget || this.camera;
+      return Boolean(
+        home &&
+          cam &&
+          Math.abs(cam.w - home.w) < 3 &&
+          Math.abs(cam.x - home.x) < 3 &&
+          Math.abs(cam.y - home.y) < 3
+      );
+    }
+
+    _followTerritory({ force = false, instant = false } = {}) {
+      if (
+        this.activePerson ||
+        this.activeCustomRoute ||
+        this.challenge ||
+        this.isScrubbing ||
+        (!force && !this._atHomeCamera())
+      ) {
+        return false;
+      }
+      const target = this._getDefaultCamera();
+      const from = this._cameraTarget || this.camera;
+      this._homeCamera = target;
+      if (
+        Math.abs(from.w - target.w) < 3 &&
+        Math.abs(from.x - target.x) < 3 &&
+        Math.abs(from.y - target.y) < 3
+      ) {
+        return false;
+      }
+      const first = !this._framedOnce;
+      this._framedOnce = true;
+      if (first || instant || !this._bootDone) {
+        this._cancelCameraAnimation();
+        this.camera = target;
+        this._applyCamera(true);
+      } else {
+        this._animateCameraTo(target, { duration: this.playing ? 1100 : 750 });
+      }
+      return true;
+    }
+
+    _getBaseCamera() {
       const d = this.dynasties?.[this.dynastyIdx];
       if (d?.isSiteMap) return this.origins.camera(this);
       if (typeof window !== 'undefined') {
@@ -3539,6 +3659,7 @@
       }
 
       this.lastRenderedSnap = snap;
+      this._followTerritory();
       if (this.activePolity || this.eraFocus) this._setPolityFocus(null);
       this._renderLegendBox(snap);
       if (!prefHidden && typeof this._syncTracedPrefecture === 'function') {
@@ -4560,6 +4681,22 @@
       return true;
     }
 
+    // During playback the whole realm is already in the frame. An event beyond its edge, such as
+    // a campaign over the Pamirs, moves the view just far enough to be seen.
+    _nudgeEventIntoView(dynasty, m) {
+      const at = this._getMilestoneAnchors(dynasty, m).find((a) => a.coord);
+      if (!at || !this.projector) return false;
+      const cam = this._cameraTarget || this.camera;
+      const [sx, sy] = this.projector.toScreen(at.coord[0], at.coord[1]);
+      const shift = (value, from, size) =>
+        Math.min(0, value - (from + size * 0.08)) + Math.max(0, value - (from + size * 0.92));
+      const dx = shift(sx, cam.x, cam.w);
+      const dy = shift(sy, cam.y, cam.h);
+      if (!dx && !dy) return false;
+      this._animateCameraTo({ x: cam.x + dx, y: cam.y + dy, w: cam.w, h: cam.h });
+      return true;
+    }
+
     _ensureMilestoneInView(dynasty, m) {
       if (!m || !this.projector || typeof this._animateCameraTo !== 'function') return false;
       const anchors = this._getMilestoneAnchors(dynasty, m).filter((a) => a.coord);
@@ -4732,10 +4869,8 @@
         return;
       }
       this.openMilestoneBalloon(dynasty, m, { isAuto: true });
-      if (this.playing && !this.dragState && !this.pinchState) {
-        if (this._ensureMilestoneInView(dynasty, m)) {
-          this.playHoldTicks = Math.max(this.playHoldTicks, 3);
-        }
+      if (this.playing && this._playFollow && !this.dragState && !this.pinchState) {
+        this._nudgeEventIntoView(dynasty, m);
       }
     }
 
@@ -7634,7 +7769,8 @@
       const nextSnapKey = this._resolveSnapKey(cur, y);
       if (cur.isSiteMap !== this.dynasties[prevIdx]?.isSiteMap && !this.activePerson && !this.activeCustomRoute) {
         this._cancelCameraAnimation();
-        this.camera = this._getDefaultCamera();
+        // The borders of the new dynasty are not drawn yet; _followTerritory widens the view.
+        this.camera = this._homeCamera = this._getBaseCamera();
         this._applyCamera(true);
       }
 
@@ -7947,7 +8083,7 @@
     _updateAutoplayUi() {
       const btn = this._id('act-autoplay');
       if (!btn) return;
-      const isPlaying = Boolean(this.playing || this.personTimer);
+      const isPlaying = Boolean(this.playing || this.personTimer || this.lifePlaying);
       const dock = this._id('scrubber-dock');
       if (dock && dock.classList) dock.classList.toggle('is-autoplaying', Boolean(this.playing));
       btn.innerHTML = isPlaying ? SVG_ICONS.pause : SVG_ICONS.play;
@@ -7979,9 +8115,10 @@
       this.closeMilestoneBalloon();
       this._updateAutoplayUi();
       // Leave the starting frame on screen for one event beat before the first jump.
-      this.playHoldTicks = this._isMilestonesHidden()
-        ? AUTOPLAY_MAP_CHANGE_TICKS
-        : AUTOPLAY_EVENT_TICKS;
+      const here = this._autoplayStops().find((s) => s.year === this.year);
+      this.playHoldTicks = here ? this._autoplayDwellTicks(here) : Math.round(DWELL_MIN_MS / AUTOPLAY_TICK_MS);
+      this._playFollow = true;
+      this._followTerritory({ force: true });
       this._syncAutoMilestoneBalloon(this.dynasties[this.dynastyIdx]);
       if (this.narrating && typeof this.speakCurrentState === 'function') {
         this.speakCurrentState({ forceIntro: true });
@@ -7991,8 +8128,10 @@
 
     // Sorted years the autoplay lands on: every milestone year plus each dynasty opening.
     // `hold` marks the nodes that redraw the map (border change, dynasty opening, or same-year
-    // snapshot switch) so the border diff gets the longer dwell. When the events layer is hidden,
-    // autoplay visits only territory-snapshot transitions.
+    // snapshot switch) so the border diff gets the longer dwell. `chars` is the length of the
+    // headline the reader has to get through. `land` is a year when a river or coast moved
+    // (see js/people_landscape.js). When the events layer is hidden, autoplay visits only
+    // territory-snapshot transitions.
     _autoplayStops() {
       if (this._isMilestonesHidden()) {
         if (!this._territoryAutoplayStopList) {
@@ -8004,8 +8143,13 @@
         return this._territoryAutoplayStopList;
       }
       if (!this._autoplayStopList) {
-        const holdByYear = new Map();
-        const mark = (year, hold) => holdByYear.set(year, Boolean(holdByYear.get(year) || hold));
+        const byYear = new Map();
+        const mark = (year, hold, chars = 0) => {
+          const row = byYear.get(year) || { year, hold: false, chars: 0 };
+          row.hold = row.hold || Boolean(hold);
+          row.chars += chars;
+          byYear.set(year, row);
+        };
         for (const d of this.dynasties) {
           mark(d.fromYear, true);
           const phaseYears = new Set(
@@ -8015,14 +8159,29 @@
           );
           for (const m of d.milestones || []) {
             const my = this._clampYearToDynasty(d, m.year);
-            mark(my, phaseYears.has(my));
+            mark(my, phaseYears.has(my), [...(m.headline || '')].length);
           }
         }
-        this._autoplayStopList = [...holdByYear]
-          .map(([year, hold]) => ({ year, hold }))
-          .sort((a, b) => a.year - b.year);
+        for (const [year, chars] of this.landscapeYears || []) {
+          if (year < this.minYear || year > this.maxYear) continue;
+          mark(year, false, 0);
+          byYear.get(year).land = chars;
+        }
+        this._autoplayStopList = [...byYear.values()].sort((a, b) => a.year - b.year);
       }
       return this._autoplayStopList;
+    }
+
+    // Reading time, in ticks. Several events of one year share a screen, so the text part is capped.
+    _autoplayDwellTicks(stop) {
+      let ms = Math.max(
+        DWELL_MIN_MS,
+        Math.min(DWELL_TEXT_MAX_MS, DWELL_LOOK_MS + (stop.chars || 0) * DWELL_PER_CHAR_MS)
+      );
+      if (stop.hold) ms += DWELL_MAP_CHANGE_MS;
+      if (this.turningYears && this.turningYears.has(stop.year)) ms += DWELL_TURN_MS;
+      if (stop.land) ms = Math.max(ms, 3400 + stop.land * DWELL_PER_CHAR_MS);
+      return Math.max(1, Math.round(ms / AUTOPLAY_TICK_MS));
     }
 
     _autoplayTick() {
@@ -8039,7 +8198,9 @@
       const next = stop ? Math.min(stop.year, this.maxYear) : this.maxYear;
       // This tick already counts as the first beat on the new node; a camera pan inside
       // jumpToYear may raise playHoldTicks further (see _syncAutoMilestoneBalloon).
-      this.playHoldTicks = (stop && stop.hold ? AUTOPLAY_MAP_CHANGE_TICKS : AUTOPLAY_EVENT_TICKS) - 1;
+      this.playHoldTicks = this._autoplayDwellTicks(stop || { year: next }) - 1;
+      // Come back from the last event or river before the borders of the next year are drawn.
+      if (this._playFollow) this._followTerritory({ force: true });
       this.jumpToYear(next === 0 ? 1 : next);
     }
 
@@ -8370,7 +8531,7 @@
     // without storing (predicting a flight's destination), 'free' ignores it (idle prefetch).
     _terrainTileLevel(cam, pxPerUnit, mode) {
       // Keep the default (reset) view on the base image; detail starts once the user zooms in.
-      if (cam.w > this._getDefaultCamera().w * 0.8) return null;
+      if (cam.w > this._getBaseCamera().w * 0.8) return null;
       // Data Saver or a 2G/slow-3G link: the base relief is enough.
       const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
       if (conn && (conn.saveData || /(^|-)2g$|^3g$/.test(conn.effectiveType || ''))) return null;
@@ -8468,7 +8629,7 @@
     // A camera flight is starting: fetch the destination's tiles while it is in the air.
     _prefetchTerrainForTarget(targetCam, zoomInput) {
       if (!this._terrainReady() || !this.terrainMode) return;
-      if (targetCam.w > this._getDefaultCamera().w * 0.8) return;
+      if (targetCam.w > this._getBaseCamera().w * 0.8) return;
       if (!this._terrainIndex) {
         this._loadTerrainIndex().then((idx) => {
           if (idx) this._prefetchTerrainForTarget(targetCam, zoomInput);
@@ -8500,7 +8661,7 @@
       if (!this._terrainReady()) return;
       if (
         (!this._terrainTiles || !this._terrainTiles.size) &&
-        (!this.terrainMode || this.camera.w > this._getDefaultCamera().w * 0.8)
+        (!this.terrainMode || this.camera.w > this._getBaseCamera().w * 0.8)
       ) {
         return;
       }
@@ -10157,7 +10318,8 @@
 
     resetCamera() {
       this.clearCustomRoute();
-      this._animateCameraTo(this._getDefaultCamera());
+      this._homeCamera = this._getDefaultCamera();
+      this._animateCameraTo(this._homeCamera);
     }
 
     zoomBy(factor, clientX, clientY, animate = true) {
@@ -10383,7 +10545,7 @@
       if (this._closeMorePopover && this._closeMorePopover()) return true;
       if (this._closeLayersPopover()) return true;
       if (this._closeQuickSearch && this._closeQuickSearch()) return true;
-      if (this.playing || this.personTimer) {
+      if (this.playing || this.personTimer || this.lifePlaying) {
         this.stopAutoplay();
         return true;
       }
@@ -11114,7 +11276,7 @@
         if (this.challenge) return;
         if (this.activePerson) {
           if (typeof this.togglePersonAutoplay === 'function') this.togglePersonAutoplay();
-        } else if (this.playing) {
+        } else if (this.playing || this.lifePlaying) {
           this.stopAutoplay();
         } else {
           this.startAutoplay();
@@ -11313,7 +11475,7 @@
           e.preventDefault();
           if (this.activePerson) {
             if (typeof this.togglePersonAutoplay === 'function') this.togglePersonAutoplay();
-          } else if (this.playing) {
+          } else if (this.playing || this.lifePlaying) {
             this.stopAutoplay();
           } else {
             this.startAutoplay();
@@ -12053,6 +12215,12 @@
           }
           this._cameraViewportRect = null;
           this._scrubberRailWidth = 0;
+          // Opening or closing the reading pane changes the shape of the map.
+          if (this._atHomeCamera() && !this.flyRaf && this.svg.clientWidth > 40) {
+            requestAnimationFrame(() => {
+              if (this._atHomeCamera() && !this.flyRaf) this._followTerritory({ instant: true });
+            });
+          }
         });
         this._cameraResizeObserver.observe(this.svg);
       }

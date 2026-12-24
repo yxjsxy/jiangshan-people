@@ -242,3 +242,5 @@ assert.deepEqual(Object.keys(combined).sort(),Object.keys(all).sort());
 for (const k in all) assert.ok(JSON.stringify(combined[k])===JSON.stringify(all[k]),'Map changed at '+k);
 console.log(JSON.stringify({...stats,years,searches:tests.size,biographies:restored.size,
   excerpts,readings,eras:files.length,snapshots:Object.keys(all).length}));
+// Playback, changing rivers and the curve of a life share these records.
+require('./test_motion.cjs');
