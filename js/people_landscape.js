@@ -7,7 +7,7 @@
 const FRAMES = {1128:[[113.6,32],[122.4,39.4]], 1823:[[119.2,22.4],[121.3,24]]};
 // The atlas also adjusts minor rivers in these years. The story is about the Yellow River
 // and the Huai basin it took over, so only those courses are laid over each other.
-const MAIN = new Set(['Huang','Feihuang','Huai','Si']);
+const MAIN = new Set(['Huang','Huai','Si']);
 const NS = 'http://www.w3.org/2000/svg';
 const key = pt => pt[0].toFixed(2)+','+pt[1].toFixed(2);
 
@@ -16,7 +16,8 @@ export function changes(hydro, year) {
   const of = (list,field) => (hydro?.[list] || []).filter(item => item[field] === year);
   const courses = field => of('rivers',field).filter(r => MAIN.has(r.name));
   const lines = items => items.flatMap(r => r.lines || []);
-  const old = {rivers:courses('vanish'), lakes:of('lakes','vanish'), labels:of('labels','vanish'), sea:of('paleoSea','vanish')};
+  // 废黄河 enters the atlas in 1855 as the dry bed of the course that ended that year.
+  const old = {rivers:courses('vanish').concat(of('rivers','appear').filter(r => r.name === 'Feihuang')), lakes:of('lakes','vanish'), labels:of('labels','vanish'), sea:of('paleoSea','vanish')};
   const now = {rivers:courses('appear'), lakes:of('lakes','appear'), labels:of('labels','appear'), sea:of('paleoSea','appear')};
   const before = new Set(lines(old.rivers).flat().map(key)), after = new Set(lines(now.rivers).flat().map(key));
   const moved = lines(old.rivers).flat().filter(pt => !after.has(key(pt)))
@@ -36,7 +37,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
   app._autoplayStopList = null;
   const order = years.map(([y]) => y);
   const frame = document.querySelector('#viewport-frame');
-  let shown = null, node = null, card = null, release = null, ticket = 0;
+  let shown = null, node = null, card = null, release = null, closeUp = null, ticket = 0;
 
   const path = pts => pts.map((pt,i) => {
     const [x,y] = app.projector.toScreen(pt[0],pt[1]);
@@ -58,6 +59,10 @@ export function installLandscape(app, library, {esc, formatYear}) {
     card?.remove();
     node = card = shown = null;
     frame.classList.remove('has-landscape');
+    // Step back, unless the reader has moved the map in the meantime.
+    const cam = app._cameraTarget || app.camera, near = closeUp;
+    closeUp = null;
+    if (near && ['x','y','w'].every(k => Math.abs(cam[k]-near[k]) < 3)) app._followTerritory({force:true});
   }
   // Former names stay readable at any zoom.
   function names(items) {
@@ -107,7 +112,8 @@ export function installLandscape(app, library, {esc, formatYear}) {
     const phone = app._isMobileViewport();
     const w = Math.max(FRAMES[year] ? 40 : phone ? 150 : 190, (box[2]-box[0])*1.5, (box[3]-box[1])*1.55/aspect);
     const h = w*aspect;
-    app._animateCameraTo({x:(box[0]+box[2]-w)/2, y:(box[1]+box[3])/2-h*(phone ? .6 : .54), w, h}, {duration:1300});
+    closeUp = {x:(box[0]+box[2]-w)/2, y:(box[1]+box[3])/2-h*(phone ? .6 : .54), w, h};
+    app._animateCameraTo(closeUp,{duration:1300});
   }
   function legend(diff) {
     const items = [];
@@ -151,7 +157,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
     const diff = changes(app.hydroData,year);
     shown = year;
     draw(diff);
-    if (focus || (app.playing && app._playFollow)) zoom(diff.points,year);
+    if (focus || (app.playing ? app._playFollow : app._atHomeCamera())) zoom(diff.points,year);
     const mine = ticket;
     library.eras().then(() => { if (mine === ticket) write(year,diff); }, () => {});
   }

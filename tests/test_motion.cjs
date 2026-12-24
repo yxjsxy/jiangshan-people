@@ -56,6 +56,9 @@ for (const note of data.landscape) {
 }
 assert.ok(changes(page.HYDRO_DATA,1855).old.rivers.length && changes(page.HYDRO_DATA,1855).now.rivers.length);
 assert.equal(changes(page.HYDRO_DATA,1300).any,false);
+// The dry bed left behind in 1855 is an old course, not a new river.
+assert.ok(changes(page.HYDRO_DATA,1855).old.rivers.some(r=>r.name==='Feihuang'));
+assert.ok(!changes(page.HYDRO_DATA,1855).now.rivers.some(r=>r.name==='Feihuang'));
 
 // 3. One life at a time ------------------------------------------------------
 const {dwell,playable,lifeLine}=new Function(module_(text('js/people_life_play.js'))+';return {dwell,playable,lifeLine}')();
