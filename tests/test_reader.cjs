@@ -53,6 +53,24 @@ for (const p of directory.people) {
   assert.ok(guide.volumes[volume]);
   assert.deepEqual(record,p);
 }
+// The list shows one line per period. Its full overview is one small file.
+const eras=read('reader/eras');
+assert.equal(guide.eras.version,eras.version);
+assert.deepEqual(eras.items,data.eras);
+assert.deepEqual(guide.eras.rows,data.eras.map(e=>[e.id,e.name,e.from,e.to,e.headline]));
+for (let y=-1600;y<1840;y++) if (y) assert.ok(data.eras.some(e=>e.from<=y && y<=e.to),'No era for '+y);
+for (const era of data.eras) {
+  assert.ok(era.turns.length>=4 && era.summary && era.society && era.culture, era.name);
+  era.turns.reduce((last,t)=>{assert.ok(t.year>=last,era.name); return t.year;},-Infinity);
+  for (const t of era.turns) {
+    assert.ok(t.source.url.startsWith('https://') && t.source.locator, t.title);
+    for (const q of t.people) assert.equal(old.byId.get(q.id)?.name,q.name);
+  }
+}
+for (const p of data.people) {
+  assert.ok(p.brief && p.brief.length>=6 && !/。$/.test(p.brief),p.name);
+  assert.equal(directory.people.find(row=>row.id===p.id).bio,build.identityLine(p));
+}
 const notes=read('reader/notes');
 assert.equal(guide.notes,notes.version);
 for (const [y,row] of Object.entries(guide.read_together)) {
@@ -161,10 +179,11 @@ for (const p of figures) {
     const {text,locator,source_id}=passage;
     assert.ok(source_ids.includes(source_id));
     const record=p.sources.find(s=>s.id===source_id);
-    assert.ok(record?.url.startsWith('https://zh.wikisource.org/wiki/'));
+    // A book without a verified page name is linked by an exact-phrase search.
+    assert.match(record?.url,/^https:\/\/zh\.wikisource\.org\/(wiki\/|w\/index\.php\?search=%22)/);
     assert.ok(text.length>=16 && [...text].length<=112 && text.includes(locator));
     if (passage.reading) {
-      assert.equal(passage.reading.replace(/[，。：「」、！？]/g,''),text);
+      assert.equal(passage.reading.replace(/[，。：「」『』、！？]/g,''),text);
       assert.ok(passage.reading.includes(locator));
     }
     assert.ok(!used.has(text));
@@ -173,7 +192,7 @@ for (const p of figures) {
   if (used.size) readings++;
 }
 const publication = JSON.parse(fs.readFileSync(path.join(root,'PUBLICATION.json'),'utf8'));
-assert.ok(excerpts>=3089 && readings>=531);
+assert.ok(excerpts>=3518 && readings>=638);
 // The ID in an already shared URL stays with its chapter after insertions.
 function sharedChapter(id, number) {
   const {chapters,chapter_refs:refs}=old.byId.get(id).life_story;

@@ -79,6 +79,16 @@ export async function openLibrary(link) {
     })().finally(()=>{notesRequest=null;});
     return notesRequest;
   }
+  // One small file with the overview and turning points of every period.
+  let eraRows, eraRequest;
+  function eras() {
+    if (eraRows || !directory.eras) return Promise.resolve(eraRows || []);
+    if (!eraRequest) eraRequest = readJSON(new URL('eras.json?v='+directory.eras.version,url)).then(data => {
+      if (data.version !== directory.eras.version || !Array.isArray(data.items)) throw Error('时代脉络版本不符');
+      return eraRows = data.items;
+    }).finally(()=>{eraRequest=null;});
+    return eraRequest;
+  }
   async function recoverLabels(err) {
     if (err?.name === 'AbortError') throw err;
     if (!recovery) recovery = readJSON(complete).then(full => {
@@ -144,7 +154,8 @@ export async function openLibrary(link) {
     return request;
   }
   return {
-    directory, timeline, labels, notes,
+    directory, timeline, labels, notes, eras,
+    get eraRows() {return eraRows;},
     cached: id => loaded.get(id),
     async read(id) {
       const p = timeline.byId.get(id);

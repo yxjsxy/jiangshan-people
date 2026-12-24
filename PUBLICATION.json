@@ -67,15 +67,15 @@
     }
   },
   "catalog": {
-    "people": 969,
-    "focused_lives": 897,
-    "chapters": 6470,
-    "works": 627,
-    "appraisals": 1283,
-    "chapter_passages": 3089,
-    "people_with_passages": 531,
-    "appraisal_passages": 1258,
-    "dated_chapters": 4034,
+    "people": 1051,
+    "focused_lives": 1004,
+    "chapters": 6906,
+    "works": 685,
+    "appraisals": 1391,
+    "chapter_passages": 3518,
+    "people_with_passages": 638,
+    "appraisal_passages": 1366,
+    "dated_chapters": 4343,
     "chronicle_pick_years": 239,
     "read_together_years": 500,
     "read_together_entries": 1653,
@@ -91,7 +91,11 @@
     "reading_links": 3439,
     "atlas_entries": 1084,
     "first_year": -1600,
-    "relationships": 494
+    "relationships": 637,
+    "briefs": 1051,
+    "appreciations": 685,
+    "eras": 21,
+    "era_turns": 137
   },
   "atlas_edition": {
     "commit": "c0ae7a3181aa605f6f223c4f9077f97066a8772d",

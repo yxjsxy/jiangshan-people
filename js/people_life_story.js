@@ -70,7 +70,9 @@
     const jump = Number.isInteger(work.year) ?
       `<button type="button" data-year="${work.year}" class="work-year" title="在地图上对照《${esc(work.title)}》的系年">地图看 ${work.year < 0 ? '前' : ''}${Math.abs(work.year)} 年</button> ` : '';
     return `<section class="life-work"${anchor}><h5>${esc(work.title)}</h5><blockquote>${esc(work.quote)}</blockquote>
-      <p>${prose(work.context)}</p><p class="life-date-note">${jump}${esc(work.date_note)}</p>
+      <p>${prose(work.context)}</p>
+      ${work.appreciation ? `<div class="work-appreciation"><h6>赏析</h6><p>${prose(work.appreciation)}</p></div>` : ''}
+      <p class="life-date-note">${jump}${esc(work.date_note)}</p>
       ${folioMarkup(work)}
       ${work.full_text ? `<details class="life-full-work"><summary>${work.reading_label ? esc(work.reading_label) : work.title.includes('传习录')?'展开这则语录':work.full_text.startsWith('樂府詩集')?'展开所引版本':'展开这篇作品'}</summary><div class="life-original">${esc(work.full_text)}</div></details>` : ''}
       <a href="${esc(work.source.url)}" target="_blank" rel="noopener">核对作品原文与版本 ↗</a>

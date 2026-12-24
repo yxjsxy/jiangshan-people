@@ -3,6 +3,7 @@ import hashlib
 import http.client
 import json
 from pathlib import Path
+import re
 import threading
 import unittest
 
@@ -34,16 +35,16 @@ class PublicationTest(unittest.TestCase):
 
     def test_catalog_depth_and_era_coverage(self):
         people = self.data['people']
-        self.assertEqual(len(people), 969)
+        self.assertEqual(len(people), 1051)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertGreaterEqual(len(focused), 897)
+        self.assertGreaterEqual(len(focused), 1004)
         self.assertTrue(all(p.get('life_story') for p in people if p.get('supplement')))
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 6470)
-        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 627)
+        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 6906)
+        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 685)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
         self.assertEqual(len(profiles), 215)
         self.assertEqual(sum(len(p['entries']) for p in profiles), 1084)
@@ -57,8 +58,8 @@ class PublicationTest(unittest.TestCase):
         people = self.data['people']
         index = {p['id']:p for p in people}
         links = [r for p in people for r in p.get('connections', [])]
-        self.assertEqual(len(links), 2 * 494)
-        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 265)
+        self.assertEqual(len(links), 2 * 637)
+        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 380)
         self.assertEqual(sum(bool(p.get('king_sequence')) for p in people), 67)
         self.assertTrue(all(c['id'] in index for c in links))
         html = (ROOT / 'index.html').read_text()
@@ -80,8 +81,8 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(info['dated_chapters'], sum(
             chapter['year'] is not None for life in lives for chapter in life['chapters']))
         self.assertEqual(info['chronicle_pick_years'], len(self.data['chronicle_picks']))
-        self.assertGreaterEqual(info['appraisals'], 1246)
-        self.assertGreaterEqual(info['appraisal_passages'], 1223)
+        self.assertGreaterEqual(info['appraisals'], 1391)
+        self.assertGreaterEqual(info['appraisal_passages'], 1366)
         self.assertEqual(info['reading_links'], sum(len(p.get('reading_links', [])) for p in people))
         notes = [p['supplement'] for p in people if p.get('supplement')]
         self.assertGreaterEqual(len(notes), 879)
@@ -101,6 +102,10 @@ class PublicationTest(unittest.TestCase):
         other = {'qing', 'modern', 'minguo', 'contemporary'}
         fallback, indirect = set(), set()
         for p in people.values():
+            if p.get('added_on'):
+                self.assertNotIn('supplement', p)
+                self.check_added_life(p)
+                continue
             if p['name'] == '顺治帝' or other.intersection(p['periods']):
                 self.assertNotIn('supplement', p)
                 continue
@@ -148,6 +153,50 @@ class PublicationTest(unittest.TestCase):
                     self.assertTrue(work['full_text'] and work['context'] and work['date_note'])
         self.assertEqual(fallback, {'辛余靡', '师酉', '李克'})
         self.assertEqual(indirect, {'盂', '史墙', '雍姬', '密康公母'})
+
+    def check_added_life(self, p):
+        """2026-12-24 增补的传记没有百科补记，改以逐章原文为准。"""
+        ids = {s['id'] for s in p['sources']}
+        life = p['life_story']
+        self.assertEqual(life['intro'], p['bio'])
+        self.assertEqual(life['legacy'], p['achievement'])
+        self.assertGreaterEqual(len(life['chapters']), 4)
+        dated = [c['year'] for c in life['chapters'] if c['year'] is not None]
+        self.assertEqual(dated, sorted(dated))
+        if p['birth'] is not None and dated:
+            self.assertGreaterEqual(dated[0], p['birth'])
+        if p['death'] is not None and dated:
+            self.assertLessEqual(dated[-1], p['death'] + 1)
+        self.assertGreaterEqual(sum('passage' in c for c in life['chapters']), 3)
+        for c in life['chapters']:
+            self.assertTrue(c['title'] and c['text'] and c['time_label'] and c['place'])
+            self.assertLessEqual(set(c['source_ids']), ids)
+        self.assertTrue(life['appraisals'])
+        for v in life['appraisals']:
+            self.assertIn(v['source_id'], ids)
+            self.assertIn(v['locator'], v['passage'])
+            self.assertLessEqual(len(v['passage']), 240)
+
+    def test_every_work_has_an_appreciation_and_quotes_the_text(self):
+        from scripts.enrich_people import simplified
+        plain = simplified()
+        count = 0
+        for p in self.data['people']:
+            for work in (p.get('life_story') or {}).get('works', []):
+                with self.subTest(work=p['name'] + work['title']):
+                    self.assertGreaterEqual(len(work['appreciation']), 40)
+                    body = plain(work['full_text'] + work['quote'] + work['title'])
+                    for phrase in re.findall('「([^」]+)」', work['appreciation']):
+                        self.assertIn(plain(phrase), body)
+                    count += 1
+        info = json.loads((ROOT / 'PUBLICATION.json').read_text())['catalog']
+        self.assertEqual(info['appreciations'], count)
+
+    def test_enrichment_is_reproducible(self):
+        from scripts.enrich_people import CATALOG, Editor
+        editor = Editor()
+        editor.apply()
+        self.assertEqual(json.dumps(editor.data, ensure_ascii=False, separators=(',', ':')), CATALOG.read_text())
 
     def test_reading_paths_and_reproduction_files(self):
         info = json.loads((ROOT / 'PUBLICATION.json').read_text())['catalog']

@@ -1,0 +1,9 @@
+/* Ma Shan Zheng, subset to the site title and period names. SIL Open Font License 1.1,
+   see assets/fonts/OFL.txt. Served from this site, activated after the first page is ready. */
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ma-shan-zheng-title.woff2') format('woff2');
+}
