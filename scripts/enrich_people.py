@@ -11,6 +11,8 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[1]
 NOTES = ROOT / 'data/people/history'
 CATALOG = ROOT / 'data/people/people.json'
+# 补写以前的短条目。留在仓库里，重跑时先恢复原状。
+ORIGINALS = NOTES / 'enriched-originals.json'
 ADDED = '2026-12-24'
 PUNCT = re.compile(r'[\s，。、？！；：“”‘’「」『』《》〈〉·（）()\-—…\[\]〔〕]')
 VARIANTS = str.maketrans('逺絶裏裡鬂鬢徧髪郷㸃爲牀羣峯滙覔慇懃擧睂銷迴谿髙巳㡬㕓濶呑囬栢甞隂凴歛着並乾疎決託閒間於鬆閑韆絃鞦儘',
@@ -48,11 +50,12 @@ class Editor:
     def reset(self):
         """撤下以前并入的条目，保证重跑不会叠加。"""
         added = {p['id'] for p in self.people if p.get('added_on')}
+        originals = json.loads(ORIGINALS.read_text()) if ORIGINALS.exists() else {}
         self.people[:] = [p for p in self.people if p['id'] not in added]
         for p in self.people:
             p.pop('brief', None)
             p.pop('facts', None)
-            before = p.pop('before_enrichment', None)
+            before = originals.get(p['id'])
             if before is not None:
                 for key in ('bio', 'achievement', 'life_story', 'profile_level'):
                     if key in before:
@@ -132,6 +135,7 @@ class Editor:
     # 文本稿 ---------------------------------------------------------------
     def lives(self):
         person, links = None, []
+        self.originals = {}
         for f in rows('lives-added.txt'):
             kind = f[0]
             if kind == 'P':
@@ -139,7 +143,8 @@ class Editor:
             elif kind == 'E':
                 person = self.by_id[f[1]]
                 assert person['name'] == f[2], f
-                person['before_enrichment'] = {k: person[k] for k in ('bio', 'achievement', 'life_story', 'profile_level') if k in person}
+                self.originals[person['id']] = {
+                    k: person[k] for k in ('bio', 'achievement', 'life_story', 'profile_level') if k in person}
                 person['life_story'] = {'chapters': [], 'works': [], 'appraisals': []}
                 person['profile_level'] = 'curated_biography'
             elif kind == 'B':
@@ -150,10 +155,13 @@ class Editor:
                 person.update(bio=f[2], achievement=f[3])
             elif kind == 'C':
                 refs = f[6].split(';')
+                chapters = person['life_story']['chapters']
                 chapter = {'year': number(f[3]), 'time_label': f[4], 'place': f[5], 'title': f[1], 'text': f[2],
-                           'source_ids': [self.cite(person, r) for r in refs],
-                           'passage': self.passage(person, refs[0])}
-                person['life_story']['chapters'].append(chapter)
+                           'source_ids': [self.cite(person, r) for r in refs]}
+                quoted = {c['passage']['text'] for c in chapters if 'passage' in c}
+                if self.passages[refs[0]]['text'] not in quoted:
+                    chapter['passage'] = self.passage(person, refs[0])
+                chapters.append(chapter)
             elif kind == 'V':
                 p = self.passage(person, f[3])
                 row = {'author': f[1], 'text': f[2], 'source_id': p['source_id'], 'locator': p['locator'], 'passage': p['text']}
@@ -305,6 +313,8 @@ class Editor:
                  works=sum(len(v['works']) for v in lives), chapters=sum(len(v['chapters']) for v in lives),
                  appraisals=sum(len(v.get('appraisals', [])) for v in lives),
                  appraisal_passages=sum(bool(a.get('passage')) for v in lives for a in v.get('appraisals', [])),
+                 chapter_passages=sum(bool(ch.get('passage')) for v in lives for ch in v['chapters']),
+                 people_with_passages=sum(any(ch.get('passage') for ch in v['chapters']) for v in lives),
                  dated_chapters=sum(ch['year'] is not None for v in lives for ch in v['chapters']),
                  briefs=sum(bool(p.get('brief')) for p in self.people),
                  appreciations=sum(bool(w.get('appreciation')) for v in lives for w in v['works']),
@@ -312,13 +322,17 @@ class Editor:
         path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + '\n')
         return c
 
-    def run(self):
+    def apply(self):
         self.lives()
         self.extra_works()
         self.briefs()
         self.facts()
         self.appreciations()
         self.eras()
+
+    def run(self):
+        self.apply()
+        ORIGINALS.write_text(json.dumps(self.originals, ensure_ascii=False, indent=1) + '\n')
         CATALOG.write_text(json.dumps(self.data, ensure_ascii=False, separators=(',', ':')))
         return self.publication()
 

@@ -115,7 +115,9 @@ for (const p of related) {
   const used = new Set();
   const sources = new Map(p.sources.map(s=>[s.id,s]));
   assert.equal(sources.size,p.sources.length,p.id);
-  assert.ok(!p.periods.some(x => ['qing','modern','minguo','contemporary'].includes(x)),p.name);
+  // Relationships after the fall of the Ming belong to the 2026-12-24 lives only.
+  assert.ok(!p.periods.some(x => ['qing','modern','minguo','contemporary'].includes(x)) ||
+    p.connections.every(c => c.added_on),p.name);
   for (const c of p.connections) {
     const q = byId.get(c.id);
     assert.ok(q && q !== p && q.name === c.name, p.name);
@@ -126,14 +128,14 @@ for (const p of related) {
     assert.ok(c.source_ids.length && c.source_ids.every(id=>sources.get(id)?.locator), p.name);
     links.add([p.id,q.id].sort().join('/'));
     if (c.year !== null) {
-      assert.ok(c.year && c.year<=1644 && allYears.get(c.year)?.has(p.id), p.name);
+      assert.ok(c.year && c.year<=(c.added_on ? 1799 : 1644) && allYears.get(c.year)?.has(p.id), p.name);
       if(p.birth!=null) assert.ok(c.year>=p.birth,p.name);
       if(p.death!=null) assert.ok(c.year<=p.death,p.name);
       dated++;
     }
   }
 }
-assert.deepEqual([related.length,links.size,dated/2],[508,494,265]);
+assert.deepEqual([related.length,links.size,dated/2],[647,637,380]);
 const visible = new Set([...allYears.values()].flatMap(ids=>[...ids]));
 const scoped = data.people.filter(p=>!p.periods.some(x=>['qing','modern','minguo','contemporary'].includes(x)));
 for(const p of scoped) assert.ok(visible.has(p.id),p.name+' cannot be reached by year');

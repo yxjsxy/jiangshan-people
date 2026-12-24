@@ -93,6 +93,12 @@ function pack(root, check = false) {
   }
   guide.notes=sha(JSON.stringify(notes)).slice(0,12);
   update(folder+'/notes.json',JSON.stringify({version:guide.notes,items:notes})+'\n');
+  // The list shows one line about its era. The full overview opens on demand.
+  if (full.eras) {
+    const version=sha(JSON.stringify(full.eras)).slice(0,12);
+    guide.eras={version,rows:full.eras.map(e=>[e.id,e.name,e.from,e.to,e.headline])};
+    update(folder+'/eras.json',JSON.stringify({version,items:full.eras})+'\n');
+  }
   // The common case is a name, a poem title or a line in a short poem.
   // Keep positional slots for longer works so a partial hit deep-links to
   // precisely the same one-based work as the complete search.

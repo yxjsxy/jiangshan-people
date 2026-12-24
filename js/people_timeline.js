@@ -16,10 +16,18 @@
       .filter(c => !c.context && !c.estimated && Number.isInteger(c.year)).map(c => c.year);
     return dates.length ? [Math.min(...dates), Math.max(...dates)] : [];
   }
+  // Style names and studio names sit in the facts of a biography. On a single
+  // line they would push out what the person actually did.
+  function identityLine(p) {
+    const short = p.brief?.replace(/^(?:(?:名|字|号|姓|本名|原名)[^，。；]{1,9}，)+/u,'');
+    return short && short.length > 5 ? short : p.brief;
+  }
   // These fields are the sole inputs to the list, chronology and ranking.
   // Never expose citations, chapter bodies or work transcriptions in this file.
   function brief(p) {
-    const {id, name, personal_name, aliases, birth, death, bio, filter_start, filter_end, profile_level, succession_order} = p;
+    const {id, name, personal_name, aliases, birth, death, filter_start, filter_end, profile_level, succession_order} = p;
+    // The list answers "who is this?". The narrative opening stays in the article.
+    const bio = identityLine(p) || p.bio;
     const row = {id, name, personal_name, aliases, birth, death, bio, filter_start, filter_end, profile_level,
       succession_order, openYear:preferredYear(p) ?? null};
     if (p.reading_groups?.length) row.groupTitles = p.reading_groups.map(g=>g.title);
@@ -199,13 +207,13 @@
         add(p.birth, '生年' + certainty, 8, 'date');
       }
       const index = normalize([p.name, ...p.aliases, ...p.periods.map(id => periods.get(id)), p.faction,
-        ...p.roles, p.personal_name, p.bio, ...(p.reign_spans || []).map(r => r.era),
+        ...p.roles, p.personal_name, p.brief, p.bio, ...(p.reign_spans || []).map(r => r.era),
         ...(p.life_story?.works || []).flatMap(w => [w.title,w.quote,w.context]), ...(p.poems || []).map(w => w.title),
         ...p.events.map(e=>e.text), ...(p.atlas?.entries || []).flatMap(e=>e.edition?[e.text,e.edition.text]:[e.text]),
         p.life_story?.title, p.life_story?.intro, p.life_story?.legacy, p.life_story?.culture,
         ...(p.life_story?.chapters || []).flatMap(c => [c.title,c.place,c.time_label,c.text]),
         ...(p.life_story?.appraisals || []).flatMap(v => [v.author,v.text,v.passage,v.reading]),
-        p.supplement?.text, ...Object.values(p.supplement?.wikipedia?.facts || {})].join('|'));
+        p.supplement?.text, ...Object.values(p.facts || p.supplement?.wikipedia?.facts || {})].join('|'));
       const raw = (p.life_story?.chapters || []).flatMap((c,i) =>
         c.passage ? [[c.title,c.year ?? null,c.passage.text,i]] : []);
       return {person, moments, index, raw, passages:preparePassages(raw)};
@@ -336,6 +344,7 @@
       get searchable() {return worksReady && proseReady;} };
   }
   build.attested = attested;
+  build.identityLine = identityLine;
   build.preferredYear = preferredYear;
   if (typeof module !== 'undefined') module.exports = build;
   else host.buildPeopleTimeline = build;
