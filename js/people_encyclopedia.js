@@ -9,7 +9,6 @@ import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=9834324363';
-import { installLandscape } from './people_landscape.js?v=2f716fe714';
 import { lifeLine, bindLife } from './people_life_play.js?v=ecd0c9f862';
 import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
@@ -90,7 +89,7 @@ let query = '', searching = false, savedScroll = 0, fromArticle = false, opener;
 let chronicle, chronicleOrigin = null, listYear = null;
 let readingPosition = null;
 let eraOpen = null;
-let landscape = null, life = null;
+let landscape = {sync() {}, clear() {}}, life = null;
 // Hide the map to read, or put it back. A phone starts with the text at full
 // height: its map would leave barely a dozen lines. The choice is remembered.
 const wideKey = () => app._isMobileViewport() ? 'jiangshan-reading-phone' : 'jiangshan-reading-wide';
@@ -1490,12 +1489,18 @@ async function init() {
       if (pane.hidden && !['event','person','polity','trace'].some(k=>p.has(k))) p.set('view','chronicle');
       return p;
     };
-    landscape = installLandscape(app,library,{esc,formatYear:formatReaderYear});
+    // Rivers and coasts wait until the first page is up, or until playback asks for them.
+    let landRequest;
+    const readLand = () => landRequest ||= import('./people_landscape.js?v=2f716fe714').then(({installLandscape}) => {
+      landscape = installLandscape(app,library,{esc,formatYear:formatReaderYear});
+      if (!selected && !fromArticle) followLand();
+    }).catch(() => { landRequest = null; });
     // One play button. On a biography it plays that life, elsewhere the timeline.
     const {startAutoplay, stopAutoplay, _updateAutoplayUi} = app;
     app.startAutoplay = function(...args) {
       if (life && !pane.hidden && !this.challenge && !this.activePerson) return life.play();
       readEras();
+      readLand();
       return startAutoplay.apply(this,args);
     };
     app.stopAutoplay = function(...args) {
@@ -1512,6 +1517,7 @@ async function init() {
       const view = !pane.hidden && !selected && !query.trim() && pane.querySelector('.people-results');
       if (view && !view.scrollTop && !view.contains(document.activeElement)) results();
     }).catch(()=>{});
+    window.addEventListener('jiangshan:reader-ready',() => setTimeout(readLand,900),{once:true});
     setTimeout(() => (window.requestIdleCallback || setTimeout)(readEras),3500);
     let landTimer;
     function followLand() {
@@ -1555,7 +1561,6 @@ async function init() {
     toggle(showPeople, {mapOnly:mapLink && !showPeople, initial:true, skipList:!!bio});
     // The atlas opened its callout before this pane existed. Judge it again by the year.
     if (showPeople && !mapLink) app._syncAutoMilestoneBalloon(app.dynasties[app.dynastyIdx]);
-    if (!mapLink && !bio) followLand();
     if (bio && showPeople) detail(bio,false,initialParams);
     else if (!userChoseView && !mapLink && !app.embed && initialParams.get('read')==='1' &&
       catalog.read_together?.[app.year]) openReadings(app.year);
