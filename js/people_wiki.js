@@ -25,7 +25,9 @@ export function chronology(p) {
   life?.chapters.forEach((c,i) => add(c.year,c.title,'#life-chapter-'+i));
   life?.works.forEach((w,i) => add(w.year,w.title.startsWith('《') ? w.title : '《'+w.title+'》','#life-work-'+i));
   (p.events || []).forEach((e,i) => {
-    if (e.year != null && !covered.has(e.year)) rows.push({year:e.year,text:e.text,section:'#reading-event-'+i});
+    // A full life prints these entries only beside its supplement.
+    const section = !life || p.supplement ? '#reading-event-'+i : null;
+    if (e.year != null && !covered.has(e.year)) rows.push({year:e.year,text:e.text,section});
   });
   if (rows.length < 2) return [];
   const years = new Set(rows.map(r=>r.year));
