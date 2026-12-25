@@ -335,6 +335,22 @@ class Editor:
             if points is not None:
                 assert [i for i, *_ in points] == list(range(len(p['life_story']['chapters']))), p['name']
 
+    def reigns(self):
+        """在位年份。纪年表没有的部分另列一份，同时期人物据此把帝王排在前面。"""
+        dated = {r['person_id'] for r in self.data['era_registry']}
+        thrones = []
+        for pid, name, start, end, line, title in rows('reigns.txt'):
+            person = self.by_id[pid]
+            start, end = int(start), int(end)
+            assert person['name'] == name and start <= end and line in '主别' and title, (pid, name)
+            assert person.get('death') is None or end <= person['death'], name
+            thrones.append([pid, start, end, int(line == '主'), title])
+        for p in self.people:
+            period = p.get('witness_period')
+            if period and p['id'] not in dated and '商王' in p.get('roles', []):
+                thrones.append([p['id'], period['start'], period['end'], 1, '商王'])
+        self.data['thrones'] = thrones
+
     def publication(self):
         path = ROOT / 'PUBLICATION.json'
         info = json.loads(path.read_text())
@@ -364,6 +380,7 @@ class Editor:
         self.eras()
         self.landscape()
         self.fortunes()
+        self.reigns()
 
     def run(self):
         self.apply()

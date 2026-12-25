@@ -50,8 +50,8 @@ export function wikiTools({esc, year}) {
   }
   function peerButtons(p, timeline, at) {
     const rows = timeline.at(at).filter(r => r.p.id !== p.id && !r.inheritedEra);
-    // People with a known lifespan come first. The order within is the list's.
-    const known = rows.filter(r => r.p.birth != null || r.p.death != null);
+    // Rulers and people with a known lifespan come first. The order within is the list's.
+    const known = rows.filter(r => r.throne || r.p.birth != null || r.p.death != null);
     return known.concat(rows.filter(r => !known.includes(r))).slice(0,14).map(({p:q}) => {
       const age = q.approximate_dates || q.disputed_dates ? null : ageAt(q,at);
       return `<button type="button" class="peer" data-related="${esc(q.id)}" title="${esc(q.bio || q.name)}">${esc(q.name)}${age ? `<small>${age}岁</small>` : ''}</button>`;

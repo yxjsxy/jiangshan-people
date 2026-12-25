@@ -2,13 +2,13 @@
 /* Sourced historical catalog; extends the original atlas without replacing its map. */
 import './people_life_story.js?v=612b877f97';
 import './people_journey.js?v=17e444580c';
-import './people_timeline.js?v=c796755749';
+import './people_timeline.js?v=832b5a8320';
 
 import { showReadings } from './people_readings.js?v=63a4946f28';
 import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
-import { wikiTools, lifespan } from './people_wiki.js?v=9834324363';
+import { wikiTools, lifespan } from './people_wiki.js?v=a9a387139e';
 import { lifeLine, bindLife } from './people_life_play.js?v=ecd0c9f862';
 import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
@@ -290,11 +290,11 @@ function captionHTML({p, moment, reigns, inheritedEra, reading}, era) {
   return who + (dated ? `<span class="entry-intro in-year"><b>${momentLabel(moment)}</b> ${esc(moment.text)}</span>` : '');
 }
 function row(data) {
-  const {p, reigns, reading} = data;
+  const {p, reigns, reading, throne} = data;
   const era = reigns.map(r => (r.estimated?'推定 ':'') + r.era + app._toChineseEraNum(app.year-r.from+r.base) + '年').join('、');
   const thumb = p.portrait_available ? `<img src="${esc(p.portrait)}" alt="${esc(portraitAlt(p))}" loading="lazy">` : '';
   return `<button class="person-entry" data-person="${esc(p.id)}"${reading ? ` data-found-${reading.kind==='passage'?'chapter':'work'}="${reading.index+1}" data-found-year="${reading.year || ''}"` : ''}>${thumb}
-    <span class="entry-text"><span class="entry-top"><strong>${esc(identity(p))}</strong><small>${esc(era || timespan(p))}</small></span>
+    <span class="entry-text"><span class="entry-top"><strong>${esc(identity(p))}</strong><small>${esc(era || (!reading && throne?.title) || timespan(p))}</small></span>
     ${captionHTML(data,era)}</span>${icon('next')}</button>`;
 }
 // What happened in the chosen year, as the atlas and the period overview tell it.
@@ -307,19 +307,22 @@ function yearStory() {
   return {named, land:land?.text, ids:new Set(turns.flatMap(t => t.people.map(q => q.id))),
     headline:d?.isSiteMap ? '' : events.join('；') || turns[0]?.title || land?.title || ''};
 }
-// The people of the event stay on top. Their contemporaries follow in an order
-// that does not change with the year, so the eye can keep its place during playback.
+// The rulers of the year come first, then the people of its event. Their contemporaries
+// follow in an order that does not change with the year, so the eye can keep its place.
 function yearRows(rows) {
   if (app.year < -841) return rows.map(row).join('');
   const {named, ids, headline, land} = yearStory();
-  const heading = headline ? `<h3 class="year-story"><span>${esc(formatReaderYear(app.year))}</span>${esc(headline)}</h3>${land ? `<p class="year-land">${esc(land)}</p>` : ''}` : '';
-  const cast = timeline.cast(rows,named,ids);
-  const recorded = timeline.company(rows.filter(r => timeline.onRecord(r) && !cast.includes(r)),app.year);
-  const rest = timeline.company(rows.filter(r => !cast.includes(r) && !recorded.includes(r)),app.year);
-  if (!headline) return [...cast,...recorded,...rest].map(row).join('');
+  const rulers = rows.filter(r => r.throne), others = rows.filter(r => !r.throne);
+  const cast = timeline.cast(others,named,ids);
+  const recorded = timeline.company(others.filter(r => timeline.onRecord(r) && !cast.includes(r)),app.year);
+  const rest = timeline.company(others.filter(r => !cast.includes(r) && !recorded.includes(r)),app.year);
+  if (!headline) return [...rulers,...cast,...recorded,...rest].map(row).join('');
   const part = (label,items) => items.length ? `<h3 class="year-others">${label}</h3>${items.map(row).join('')}` : '';
-  return `<section class="year-focus" aria-label="${esc(formatReaderYear(app.year))}的当事人">${heading}
-    ${cast.map(row).join('')}</section>${part('同一年里',recorded)}${part('同时期的人',rest)}`;
+  return `<section class="year-focus" aria-label="${esc(formatReaderYear(app.year))}的大事">
+    <h3 class="year-story"><span>${esc(formatReaderYear(app.year))}</span>${esc(headline)}</h3>${land ? `<p class="year-land">${esc(land)}</p>` : ''}</section>
+    ${part(app.year < -221 ? '君王' : '帝王',rulers)}
+    ${cast.length ? `<section class="year-focus" aria-label="当事人">${part('当事人',cast)}</section>` : ''}
+    ${part('同一年里',recorded)}${part('同时期的人',rest)}`;
 }
 // Shared by both views. The body of a period is one small file, read on demand.
 function bindEras(host, redraw, open) {
