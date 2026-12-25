@@ -68,6 +68,9 @@ class Editor:
                 life['works'] = [w for w in life['works'] if not w.get('added_on')]
                 for work in life['works']:
                     work.pop('appreciation', None)
+                for chapter in life['chapters']:
+                    if chapter.get('passage', {}).get('added_on'):
+                        del chapter['passage']
                 life['appraisals'] = [a for a in life.get('appraisals', []) if not a.get('added_on')]
             p['sources'] = [s for s in p['sources'] if not s['id'].startswith('book_added_')]
             if p.get('connections'):
@@ -277,6 +280,15 @@ class Editor:
                 raise ValueError(f'{name}的这段评语页内已经引过：{ref}')
             life['appraisals'].append({**self.voice(person, author, text, ref), 'added_on': VOICES_ADDED})
 
+    def chapter_passages(self):
+        """给只列了出处的章节附上原文。取自该章已引的同一卷。"""
+        for pid, name, title, source, locator, text in rows('chapter-passages.txt'):
+            person = self.by_id[pid]
+            assert person['name'] == name, (pid, name)
+            chapter = next(c for c in person['life_story']['chapters'] if c['title'] == title)
+            assert source in chapter['source_ids'] and 'passage' not in chapter and locator in text, (name, title)
+            chapter['passage'] = {'source_id': source, 'locator': locator, 'text': text, 'added_on': VOICES_ADDED}
+
     def briefs(self):
         for pid, name, text in rows('briefs.txt'):
             person = self.by_id[pid]
@@ -420,6 +432,7 @@ class Editor:
         self.lives()
         self.extra_works()
         self.plates()
+        self.chapter_passages()
         self.second_voices()
         self.briefs()
         self.facts()
