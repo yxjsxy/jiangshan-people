@@ -14,6 +14,7 @@ CATALOG = ROOT / 'data/people/people.json'
 # 补写以前的短条目。留在仓库里，重跑时先恢复原状。
 ORIGINALS = NOTES / 'enriched-originals.json'
 ADDED = '2026-12-24'
+VOICES_ADDED = '2026-12-25'
 PUNCT = re.compile(r'[\s，。、？！；：“”‘’「」『』《》〈〉·（）()\-—…\[\]〔〕]')
 VARIANTS = str.maketrans('逺絶裏裡鬂鬢徧髪郷㸃爲牀羣峯滙覔慇懃擧睂銷迴谿髙巳㡬㕓濶呑囬栢甞隂凴歛着並乾疎決託閒間於鬆閑韆絃鞦儘',
                          '远绝里里鬓鬓遍发乡点为床群峰汇觅殷勤举眉销回溪高已几廛阔吞回柏尝阴凭敛著并干疏决托闲间于松闲千弦秋尽')
@@ -67,6 +68,7 @@ class Editor:
                 life['works'] = [w for w in life['works'] if not w.get('added_on')]
                 for work in life['works']:
                     work.pop('appreciation', None)
+                life['appraisals'] = [a for a in life.get('appraisals', []) if not a.get('added_on')]
             p['sources'] = [s for s in p['sources'] if not s['id'].startswith('book_added_')]
             if p.get('connections'):
                 p['connections'] = [c for c in p['connections'] if not c.get('added_on')]
@@ -95,6 +97,14 @@ class Editor:
         row = {'source_id': self.cite(person, ref), 'locator': entry['locator'], 'text': entry['text']}
         if entry.get('reading'):
             row['reading'] = entry['reading']
+        return row
+
+    def voice(self, person, author, text, ref):
+        """一条署名评价，附所据原文。"""
+        p = self.passage(person, ref)
+        row = {'author': author, 'text': text, 'source_id': p['source_id'], 'locator': p['locator'], 'passage': p['text']}
+        if 'reading' in p:
+            row['reading'] = p['reading']
         return row
 
     def work(self, person, fields, ref=None):
@@ -163,11 +173,7 @@ class Editor:
                     chapter['passage'] = self.passage(person, refs[0])
                 chapters.append(chapter)
             elif kind == 'V':
-                p = self.passage(person, f[3])
-                row = {'author': f[1], 'text': f[2], 'source_id': p['source_id'], 'locator': p['locator'], 'passage': p['text']}
-                if 'reading' in p:
-                    row['reading'] = p['reading']
-                person['life_story']['appraisals'].append(row)
+                person['life_story']['appraisals'].append(self.voice(person, *f[1:4]))
             elif kind == 'W':
                 person['life_story']['works'].append(self.work(person, f[1:9]))
             elif kind == 'R':
@@ -239,6 +245,19 @@ class Editor:
             if p.get('life_story'):
                 p['life_story']['works'].sort(key=lambda w: w['after_chapter'] if w.get('added_on') else 0) \
                     if all(w.get('added_on') for w in p['life_story']['works']) else None
+
+    def second_voices(self):
+        """旧有人物原来只有一条评价的，补上另一位评者的看法。"""
+        for pid, name, author, text, ref in rows('appraisals-added.txt'):
+            person = self.by_id[pid]
+            assert person['name'] == name and not person.get('added_on'), (pid, name)
+            life = person['life_story']
+            words = self.plain(self.passages[ref]['text'])
+            shown = [a.get('passage', '') for a in life['appraisals']]
+            shown += [c['passage']['text'] for c in life['chapters'] if c.get('passage')]
+            if any(words in self.plain(t) for t in shown):
+                raise ValueError(f'{name}的这段评语页内已经引过：{ref}')
+            life['appraisals'].append({**self.voice(person, author, text, ref), 'added_on': VOICES_ADDED})
 
     def briefs(self):
         for pid, name, text in rows('briefs.txt'):
@@ -374,6 +393,7 @@ class Editor:
     def apply(self):
         self.lives()
         self.extra_works()
+        self.second_voices()
         self.briefs()
         self.facts()
         self.appreciations()
