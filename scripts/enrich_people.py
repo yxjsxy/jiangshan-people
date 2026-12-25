@@ -251,10 +251,11 @@ class Editor:
             # 作年不详又该放在某一章旁边的，写明章题。
             if len(f) > 10:
                 life['works'][-1]['after_chapter'] = [c['title'] for c in life['chapters']].index(f[10]) + 1
+        # 补过作品的人，按所在章节重排。同一章里原有的在前。
         for p in self.people:
-            if p.get('life_story'):
-                p['life_story']['works'].sort(key=lambda w: w['after_chapter'] if w.get('added_on') else 0) \
-                    if all(w.get('added_on') for w in p['life_story']['works']) else None
+            works = (p.get('life_story') or {}).get('works', [])
+            if any(w.get('added_on') for w in works):
+                works.sort(key=lambda w: w['after_chapter'])
 
     def second_voices(self):
         """原来只有一条评价的人物，补上另一位评者的看法。"""
