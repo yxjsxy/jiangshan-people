@@ -247,10 +247,10 @@ class Editor:
                     if all(w.get('added_on') for w in p['life_story']['works']) else None
 
     def second_voices(self):
-        """旧有人物原来只有一条评价的，补上另一位评者的看法。"""
+        """原来只有一条评价的人物，补上另一位评者的看法。"""
         for pid, name, author, text, ref in rows('appraisals-added.txt'):
             person = self.by_id[pid]
-            assert person['name'] == name and not person.get('added_on'), (pid, name)
+            assert person['name'] == name, (pid, name)
             life = person['life_story']
             words = self.plain(self.passages[ref]['text'])
             shown = [a.get('passage', '') for a in life['appraisals']]
