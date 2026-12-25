@@ -1,20 +1,20 @@
 {
   "dufu": {
     "file": "assets/people-scenes/dufu.webp",
-    "alt": "成都草堂的风雨，本机模型艺术想象",
-    "caption": "成都草堂的风雨 · 本机 Qwen-Image 2.1 绘画；非历史画像，非古址或真实相貌复原。",
+    "alt": "成都草堂的风雨，艺术想象画",
+    "caption": "成都草堂的风雨 · 艺术想象画；非历史画像，非古址或真实相貌复原。",
     "review_status": "approved_source_and_visual_review"
   },
   "sushi": {
     "file": "assets/people-scenes/sushi.webp",
-    "alt": "黄州江岸的回望，本机模型艺术想象",
-    "caption": "黄州江岸的回望 · 本机 Qwen-Image 2.1 绘画；非历史画像，非古址或真实相貌复原。",
+    "alt": "黄州江岸的回望，艺术想象画",
+    "caption": "黄州江岸的回望 · 艺术想象画；非历史画像，非古址或真实相貌复原。",
     "review_status": "approved_source_and_visual_review"
   },
   "tang_yin": {
     "file": "assets/people-scenes/tang_yin.webp",
-    "alt": "桃花坞的重新开始，本机模型艺术想象",
-    "caption": "桃花坞的重新开始 · 本机 Qwen-Image 2.1 绘画；非历史画像，非古址或真实相貌复原。",
+    "alt": "桃花坞的重新开始，艺术想象画",
+    "caption": "桃花坞的重新开始 · 艺术想象画；非历史画像，非古址或真实相貌复原。",
     "review_status": "approved_source_and_visual_review"
   }
 }

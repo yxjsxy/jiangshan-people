@@ -196,7 +196,7 @@ class Editor:
             'portrait': f'assets/people/{f[1]}.png',
             'portrait_brief': f'{f[6]}{f[2]}，依据时代气质作水墨淡彩半身绘画，朴素服饰，单人，不作真实相貌复原',
             'portrait_description': f'{f[2]}，{f[6]}历史人物，水墨淡彩半身画，米色纸底，单人，不要题字或印章。',
-            'portrait_note': '本地模型绘画为艺术想象；尚无画像者可在详情中真实生成',
+            'portrait_note': '艺术想象画像，非真实相貌',
             'evidence_status': '已按本传核对引文；编辑整理，非学术审定', 'profile_level': 'curated_biography',
             'added_on': ADDED, 'life_story': {'chapters': [], 'works': [], 'appraisals': []},
         }
