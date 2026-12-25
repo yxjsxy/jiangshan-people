@@ -6834,8 +6834,28 @@
             return;
           }
           this._scrollCurrentMilestoneIntoView(pane, activeIdx, 'smooth');
+          this._keepMilestoneInView(pane, activeIdx);
         });
       }
+    }
+
+    // Fonts, the people of the year and the source line arrive after the first scroll and
+    // push the list about. Follow the year's event for a moment, until the reader takes over.
+    _keepMilestoneInView(pane, activeIdx) {
+      if (this._releaseMilestone) this._releaseMilestone();
+      if (typeof ResizeObserver !== 'function' || activeIdx < 1) return;
+      const watch = new ResizeObserver(() => this._scrollCurrentMilestoneIntoView(pane, activeIdx, 'smooth'));
+      const hands = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+      const release = () => {
+        watch.disconnect();
+        clearTimeout(timer);
+        hands.forEach((type) => pane.removeEventListener(type, release));
+        this._releaseMilestone = null;
+      };
+      const timer = setTimeout(release, 4000);
+      Array.from(pane.children).forEach((el) => watch.observe(el));
+      hands.forEach((type) => pane.addEventListener(type, release, { passive: true }));
+      this._releaseMilestone = release;
     }
 
     _scrollCurrentMilestoneIntoView(pane, activeIdx, behavior = 'smooth') {
