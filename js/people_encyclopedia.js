@@ -24,7 +24,7 @@ function portraitAlt(p){
 function portraitCaption(p, img){
   const h=img.dataset.local ? null : p.historical_portrait;
   const link=(url,label)=>/^https:\/\//i.test(url||'') ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>` : '';
-  if(!h) return `<p>本地 Qwen-Image 绘画 · 艺术想象，非真实相貌</p>`;
+  if(!h) return `<p>艺术想象画像 · 非历史图像，非真实相貌</p>`;
   const kind=h.display_type || (h.kind==='historical_photo'?'历史照片':'历史画像');
   const terms=link(h.license_url?.replace(/^http:/,'https:'),h.license==='Public domain'?'公有领域':h.license);
   return `<p class="portrait-meta">${esc(kind)} · ${esc(h.date_label)}<br>${esc(h.artist)}</p>
@@ -1226,7 +1226,7 @@ async function poll(id){
  const status=pane.querySelector('#portrait-status'),button=pane.querySelector('#portrait-generate'),cancelButton=pane.querySelector('#portrait-cancel');button.disabled=true;cancelButton.hidden=false;
  try{const r=await fetch('/api/portraits/'+id);const a=await r.json();if(!r.ok)throw Error(a.error);status.textContent=a.message;
  if(selected?.id!==job?.person)return;
- if(a.state==='done'){const img=pane.querySelector('#person-portrait');img.hidden=false;img.src=a.url;img.closest('figure').classList.remove('portrait-pending','historical-portrait');img.alt=selected.name+'的AI艺术想象画像';img.dataset.local='1';img.closest('figure').querySelector('span').textContent='艺术想象 ↗';const link=pane.querySelector('#portrait-download');link.hidden=false;link.href=a.url;button.disabled=false;cancelButton.hidden=true;job=null;sessionStorage.removeItem('jiangshan-portrait-job');return}
+ if(a.state==='done'){const img=pane.querySelector('#person-portrait');img.hidden=false;img.src=a.url;img.closest('figure').classList.remove('portrait-pending','historical-portrait');img.alt=selected.name+'的艺术想象画像';img.dataset.local='1';img.closest('figure').querySelector('span').textContent='艺术想象 ↗';const link=pane.querySelector('#portrait-download');link.hidden=false;link.href=a.url;button.disabled=false;cancelButton.hidden=true;job=null;sessionStorage.removeItem('jiangshan-portrait-job');return}
  if(['error','cancelled'].includes(a.state)){button.disabled=false;cancelButton.hidden=true;job=null;sessionStorage.removeItem('jiangshan-portrait-job');return}
  setTimeout(()=>poll(id),1500);
  }catch(e){status.textContent='无法读取任务状态：'+e.message+'。请刷新人物页后重试。';button.disabled=false;cancelButton.hidden=true}
