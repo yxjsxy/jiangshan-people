@@ -9,7 +9,7 @@ import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=a9a387139e';
-import { lifeLine, bindLife } from './people_life_play.js?v=ecd0c9f862';
+import { lifeLine, bindLife } from './people_life_play.js?v=174e258f4a';
 import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
 (() => {
