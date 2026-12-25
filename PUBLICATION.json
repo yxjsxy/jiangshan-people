@@ -69,10 +69,10 @@
     "people": 1244,
     "focused_lives": 1197,
     "chapters": 7682,
-    "works": 702,
+    "works": 796,
     "appraisals": 2239,
-    "chapter_passages": 4289,
-    "people_with_passages": 831,
+    "chapter_passages": 5658,
+    "people_with_passages": 1143,
     "appraisal_passages": 2214,
     "dated_chapters": 4958,
     "chronicle_pick_years": 239,
@@ -92,11 +92,11 @@
     "first_year": -1600,
     "relationships": 941,
     "briefs": 1244,
-    "appreciations": 702,
+    "appreciations": 796,
     "eras": 21,
     "era_turns": 137,
-    "fortune_lives": 301,
-    "landscape": 9
+    "fortune_lives": 428,
+    "landscape": 22
   },
   "atlas_edition": {
     "commit": "c0ae7a3181aa605f6f223c4f9077f97066a8772d",

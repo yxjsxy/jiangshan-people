@@ -171,7 +171,14 @@ export function bindLife(article, p, ctx) {
     start.querySelector('span').textContent = current > 0 && !done ? '接着播放' : '播放一生';
     app._updateAutoplayUi();
   }
-  mark(0);
+  // Open on the chapter of the year on the map; before the first date, at the beginning.
+  function today(y) {
+    const dated = chapters.map((c,i) => [c.year,i]).filter(([at]) => at != null && at <= y);
+    const last = Math.max(...dated.map(([at]) => at));
+    return dated.length ? dated.find(([at]) => at === last)[1] : 0;
+  }
+  mark(today(app.year));
+  current = 0;
   start.onclick = () => app.startAutoplay();
   // Taking hold of the text stops the film where it is.
   for (const type of ['wheel','touchmove']) article.addEventListener(type, () => { if (playing) app.stopAutoplay(); }, {passive:true});

@@ -68,6 +68,9 @@ class Editor:
                 life['works'] = [w for w in life['works'] if not w.get('added_on')]
                 for work in life['works']:
                     work.pop('appreciation', None)
+                for chapter in life['chapters']:
+                    if chapter.get('passage', {}).get('added_on'):
+                        del chapter['passage']
                 life['appraisals'] = [a for a in life.get('appraisals', []) if not a.get('added_on')]
             p['sources'] = [s for s in p['sources'] if not s['id'].startswith('book_added_')]
             if p.get('connections'):
@@ -113,11 +116,15 @@ class Editor:
         self.check(person['name'], title, appreciation, text)
         n = sum(s['id'].startswith('book_added_') for s in person['sources']) + 1
         locator = PUNCT.split(quotation)[0]
+        # 「@页名」直接指到那一页，其余用站内检索。
+        direct = page.startswith('@')
+        page = page.removeprefix('@')
         source = {
             'id': f'book_added_{n}', 'title': title,
-            'url': 'https://zh.wikisource.org/w/index.php?search=' + quote('"' + locator + '"'),
-            'type': '古籍原文 · 维基文库检索', 'locator': locator,
-            'note': f'站内检索「{locator}」。通行文本，版本间或有异字。',
+            'url': 'https://zh.wikisource.org/wiki/' + quote(page.replace(' ', '_'), safe='/()') if direct else
+                   'https://zh.wikisource.org/w/index.php?search=' + quote('"' + locator + '"'),
+            'type': '古籍原文 · ' + ('维基文库同卷' if direct else '维基文库检索'), 'locator': locator,
+            'note': f'{"页" if direct else "站"}内检索「{locator}」。通行文本，版本间或有异字。',
             'checked_on': ADDED,
         }
         source['cached_text'] = source['url']
@@ -241,10 +248,24 @@ class Editor:
             life = person['life_story']
             assert f[1] not in [w['title'] for w in life['works']], f[1]
             life['works'].append(self.work(person, f[1:9]))
+            # 书画没有全文可读，展开的是画史、题跋或碑文，按钮照实写。
+            if len(f) > 9 and f[9]:
+                life['works'][-1]['reading_label'] = f[9]
+            # 作年不详又该放在某一章旁边的，写明章题。
+            if len(f) > 10:
+                life['works'][-1]['after_chapter'] = [c['title'] for c in life['chapters']].index(f[10]) + 1
+        # 补过作品的人，按所在章节重排。同一章里原有的在前。
         for p in self.people:
-            if p.get('life_story'):
-                p['life_story']['works'].sort(key=lambda w: w['after_chapter'] if w.get('added_on') else 0) \
-                    if all(w.get('added_on') for w in p['life_story']['works']) else None
+            works = (p.get('life_story') or {}).get('works', [])
+            if any(w.get('added_on') for w in works):
+                works.sort(key=lambda w: w['after_chapter'])
+
+    def plates(self):
+        """书画作品附上原作图像的链接。"""
+        for name, title, label, file in rows('plates.txt'):
+            work = next(w for w in self.find(name, None)['life_story']['works'] if w['title'] == title)
+            work['facsimile'] = 'https://commons.wikimedia.org/wiki/File:' + quote(file.replace(' ', '_'), safe="(),-'")
+            work['facsimile_label'] = label + ' · 维基共享'
 
     def second_voices(self):
         """原来只有一条评价的人物，补上另一位评者的看法。"""
@@ -258,6 +279,15 @@ class Editor:
             if any(words in self.plain(t) for t in shown):
                 raise ValueError(f'{name}的这段评语页内已经引过：{ref}')
             life['appraisals'].append({**self.voice(person, author, text, ref), 'added_on': VOICES_ADDED})
+
+    def chapter_passages(self):
+        """给只列了出处的章节附上原文。取自该章已引的同一卷。"""
+        for pid, name, title, source, locator, text in rows('chapter-passages.txt'):
+            person = self.by_id[pid]
+            assert person['name'] == name, (pid, name)
+            chapter = next(c for c in person['life_story']['chapters'] if c['title'] == title)
+            assert source in chapter['source_ids'] and 'passage' not in chapter and locator in text, (name, title)
+            chapter['passage'] = {'source_id': source, 'locator': locator, 'text': text, 'added_on': VOICES_ADDED}
 
     def briefs(self):
         for pid, name, text in rows('briefs.txt'):
@@ -325,7 +355,15 @@ class Editor:
     def landscape(self):
         """河道、湖泊与海岸改变的年份，说明各附出处。"""
         items = []
-        for _, year, title, text, refs in rows('landscape.txt'):
+        for kind, year, *f in rows('landscape.txt'):
+            if kind == 'M':
+                # 底图没有的水道与地点：坐标成对，或指向图上已有的运河与湖。
+                assert items[-1]['year'] == int(year) and f[0] in ('canal', 'old', 'route', 'place', 'quake', 'lake'), f
+                at = [[float(n) for n in pair.split(',')] for pair in f[2].split()] if ',' in f[2] else None
+                mark = {'kind': f[0]} | ({'label': f[1]} if f[1] else {}) | ({'at': at} if at else {'key': f[2]})
+                items[-1].setdefault('marks', []).append(mark)
+                continue
+            title, text, refs = f
             entries = [self.passages[ref] for ref in refs.split(';')]
             items.append({'year': int(year), 'title': title, 'text': text, 'sources': [
                 {k: e[k] for k in ('title', 'url', 'locator')} for e in entries]})
@@ -393,6 +431,8 @@ class Editor:
     def apply(self):
         self.lives()
         self.extra_works()
+        self.plates()
+        self.chapter_passages()
         self.second_voices()
         self.briefs()
         self.facts()

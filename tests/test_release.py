@@ -44,7 +44,7 @@ class PublicationTest(unittest.TestCase):
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
         self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 7682)
-        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 702)
+        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 796)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
         self.assertEqual(len(profiles), 215)
         self.assertEqual(sum(len(p['entries']) for p in profiles), 1084)

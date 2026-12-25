@@ -1,6 +1,6 @@
 /* Jiangshan People edition, modified 2026-11-29; upstream credits and licenses: NOTICE. */
 /* Sourced historical catalog; extends the original atlas without replacing its map. */
-import './people_life_story.js?v=612b877f97';
+import './people_life_story.js?v=0b9a4211d4';
 import './people_journey.js?v=17e444580c';
 import './people_timeline.js?v=832b5a8320';
 
@@ -9,7 +9,7 @@ import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=a9a387139e';
-import { lifeLine, bindLife } from './people_life_play.js?v=ecd0c9f862';
+import { lifeLine, bindLife } from './people_life_play.js?v=174e258f4a';
 import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
 (() => {
@@ -1494,7 +1494,7 @@ async function init() {
     };
     // Rivers and coasts wait until the first page is up, or until playback asks for them.
     let landRequest;
-    const readLand = () => landRequest ||= import('./people_landscape.js?v=8ea6b440b0').then(({installLandscape}) => {
+    const readLand = () => landRequest ||= import('./people_landscape.js?v=4f8d43e7f2').then(({installLandscape}) => {
       landscape = installLandscape(app,library,{esc,formatYear:formatReaderYear});
       if (!selected && !fromArticle) followLand();
     }).catch(() => { landRequest = null; });

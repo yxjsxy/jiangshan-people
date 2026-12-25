@@ -75,7 +75,7 @@
       <p class="life-date-note">${jump}${esc(work.date_note)}</p>
       ${folioMarkup(work)}
       ${work.full_text ? `<details class="life-full-work"><summary>${work.reading_label ? esc(work.reading_label) : work.title.includes('传习录')?'展开这则语录':work.full_text.startsWith('樂府詩集')?'展开所引版本':'展开这篇作品'}</summary><div class="life-original">${esc(work.full_text)}</div></details>` : ''}
-      <a href="${esc(work.source.url)}" target="_blank" rel="noopener">核对作品原文与版本 ↗</a>
+      <a href="${esc(work.source.url)}" target="_blank" rel="noopener">${/^展开(画|题|沈|苏|倪|书里|当时|元史)/.test(work.reading_label || '') ? '核对这段记载' : '核对作品原文与版本'} ↗</a>
       ${work.facsimile ? `<a href="${esc(work.facsimile)}" target="_blank" rel="noopener noreferrer">${esc(work.facsimile_label || '查看手稿影像')} ↗</a>` : ''}</section>`;
   }
 
