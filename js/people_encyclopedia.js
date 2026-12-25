@@ -1494,7 +1494,7 @@ async function init() {
     };
     // Rivers and coasts wait until the first page is up, or until playback asks for them.
     let landRequest;
-    const readLand = () => landRequest ||= import('./people_landscape.js?v=a548aa66b9').then(({installLandscape}) => {
+    const readLand = () => landRequest ||= import('./people_landscape.js?v=c505f7bd49').then(({installLandscape}) => {
       landscape = installLandscape(app,library,{esc,formatYear:formatReaderYear});
       if (!selected && !fromArticle) followLand();
     }).catch(() => { landRequest = null; });

@@ -130,7 +130,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
     scale();
   }
   // Fit what moved, with the upper left corner of the map left to the card.
-  function zoom(points, year) {
+  function zoom(points, year, least=0) {
     points = FRAMES[year] || points;
     if (!points.length) return;
     const xy = points.map(pt => app.projector.toScreen(pt[0],pt[1]));
@@ -138,7 +138,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
     const box = [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
     const aspect = app._getViewportAspect();
     const phone = app._isMobileViewport();
-    const w = Math.max(FRAMES[year] ? 40 : phone ? 150 : 190, (box[2]-box[0])*1.5, (box[3]-box[1])*1.55/aspect);
+    const w = Math.max(FRAMES[year] ? 40 : least || (phone ? 150 : 190), (box[2]-box[0])*1.5, (box[3]-box[1])*1.55/aspect);
     const h = w*aspect;
     closeUp = {x:(box[0]+box[2]-w)/2, y:(box[1]+box[3])/2-h*(phone ? .6 : .54), w, h};
     app._animateCameraTo(closeUp,{duration:1300});
@@ -190,7 +190,8 @@ export function installLandscape(app, library, {esc, formatYear}) {
       const note = mine === ticket && library.landscape.find(l => l.year === year);
       if (!note) return;
       const seen = sketch(note.marks || []);
-      if (near && seen.length) zoom(diff.points.concat(seen),year);
+      // A canal a day's walk long needs a closer look than a river.
+      if (near && seen.length) zoom(diff.points.concat(seen),year,note.marks.some(m => m.kind === 'canal') ? 74 : 0);
       write(year,diff,note);
     }, () => {});
   }
