@@ -1,6 +1,6 @@
 /* Jiangshan People edition, modified 2026-11-29; upstream credits and licenses: NOTICE. */
 /* Sourced historical catalog; extends the original atlas without replacing its map. */
-import './people_life_story.js?v=612b877f97';
+import './people_life_story.js?v=0b9a4211d4';
 import './people_journey.js?v=17e444580c';
 import './people_timeline.js?v=832b5a8320';
 

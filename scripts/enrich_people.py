@@ -257,6 +257,13 @@ class Editor:
             if any(w.get('added_on') for w in works):
                 works.sort(key=lambda w: w['after_chapter'])
 
+    def plates(self):
+        """书画作品附上原作图像的链接。"""
+        for name, title, label, file in rows('plates.txt'):
+            work = next(w for w in self.find(name, None)['life_story']['works'] if w['title'] == title)
+            work['facsimile'] = 'https://commons.wikimedia.org/wiki/File:' + quote(file.replace(' ', '_'), safe="(),-'")
+            work['facsimile_label'] = label + ' · 维基共享'
+
     def second_voices(self):
         """原来只有一条评价的人物，补上另一位评者的看法。"""
         for pid, name, author, text, ref in rows('appraisals-added.txt'):
@@ -412,6 +419,7 @@ class Editor:
     def apply(self):
         self.lives()
         self.extra_works()
+        self.plates()
         self.second_voices()
         self.briefs()
         self.facts()

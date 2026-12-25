@@ -1,0 +1,24 @@
+# 书画原作的图像链接，指向维基共享资源的文件页（均为公有领域或 CC0）。
+# 姓名|作品标题|链接文字|文件名
+顾恺之|女史箴图（传，唐人摹本）|看《女史箴图》全卷|Gu Kaizhi 001.jpg
+阎立本|步辇图（传，宋人摹本）|看《步辇图》|Emperor Taizong Receiving the Tibetan Envoy(Bunian Tu).jpg
+韩幹|照夜白图|看《照夜白图》|唐 韓幹 照夜白圖 卷-Night-Shining White MET DP153679.jpg
+顾闳中|韩熙载夜宴图（传，宋人摹本）|看《夜宴图》全卷|Gu Hongzhong's Night Revels 1 edit.jpg
+董源|潇湘图|看《潇湘图》全卷|Xiao and Xiang rivers.jpg
+范宽|溪山行旅图|看《溪山行旅图》|宋范寬谿山行旅圖 軸.jpg
+张择端|清明上河图（金人张著跋）|看《清明上河图》全卷|Alongtheriver QingMing.jpg
+李公麟|山庄图（苏轼跋）|看传世的《山庄图》|Li Gonglin-Mountain Villa.jpg
+夏圭|溪山清远图|看《溪山清远图》全卷|溪山清远图.jpg
+梁楷|太白行吟图|看《太白行吟图》|Liang Kai - Li Bai Strolling.jpg
+法常|六柿图|看《六柿图》|Muqi-persimmons.jpg
+黄公望|富春山居图（自跋）|看《富春山居图》无用师卷|富春山居圖(無用師卷).jpg
+吴镇|渔父图题词|看吴镇《渔父图》轴|元吳鎮漁父圖 軸.jpg
+王蒙|青卞隐居图|看《青卞隐居图》|青卞隐居图.jpg
+仇英|汉宫春晓图|看《汉宫春晓图》全卷|Qiu Ying Spring morning in the Han palace.jpg
+王羲之|快雪时晴帖|看《快雪时晴帖》|晉王羲之快雪時晴帖 冊.jpg
+米芾|蜀素帖·拟古（其一）|看《蜀素帖》|宋米芾蜀素帖 卷.jpg
+怀素|自叙帖（节选）|看《自叙帖》|唐懷素自敘帖 卷.jpg
+钟繇|宣示表|看《宣示表》拓本|NPM-贈拓000320 魏鍾繇書宣示表墨拓本 冊.pdf
+欧阳询|九成宫醴泉铭（魏征撰文）|看《九成宫醴泉铭》拓本|九成宮醴泉銘 冊.jpg
+褚遂良|雁塔圣教序（唐太宗撰文）|看《雁塔圣教序》拓本|NDL1184056 雁塔聖教序.pdf
+柳公权|玄秘塔碑（裴休撰文）|看《玄秘塔碑》拓本|《玄秘塔碑》-“Stele of the Xuanmi Pagoda” MET 1977 375 17 label strip sf.jpg
