@@ -255,7 +255,28 @@ includes(1928, '张学良','张作霖','冯玉祥');
 assert.equal(at(1644).find(r=>r.p.name==='崇祯帝').reigns.length,0);
 assert.equal(at(208,'赵顼')[0].p.name,'宋神宗');
 assert.equal(at(208,'定风波')[0].p.name,'苏轼');
-assert.equal(at(1082)[0].p.name,'苏轼');
+assert.equal(at(1082).find(r=>!r.throne).p.name,'苏轼');
+// Whoever ruled in the chosen year opens the list: the court whose calendar the map
+// follows, the other courts of the day, then rulers who had already stepped down.
+{
+  const court = y => at(y).filter(r=>r.throne).map(r=>r.p.name);
+  assert.deepEqual(court(-632),['周襄王','晋文公','秦穆公','楚成王']);
+  assert.deepEqual(court(230),['曹叡','孙权','刘禅','汉献帝']);
+  assert.deepEqual(court(1082),['宋神宗','辽道宗','夏惠宗']);
+  assert.deepEqual(court(1130),['宋高宗','金太宗','夏崇宗','宋徽宗','宋钦宗']);
+  // A new ruler counts from the accession, not from the first full year of his era.
+  assert.deepEqual(court(1085).slice(0,2),['宋神宗','宋哲宗']);
+  assert.deepEqual(court(1661),['顺治帝','康熙帝']);
+  assert.deepEqual(court(1644).slice(0,2),['崇祯帝','顺治帝']);
+  // An heir, a warlord and a dead ruler whose era name lives on are not on a throne.
+  assert.ok(!court(1084).includes('宋哲宗') && !court(208).includes('曹操') && !court(913).includes('朱温'));
+  for (let y=-1600;y<1912;y++) {
+    if (!y) continue;
+    const rows=at(y), n=court(y).length;
+    assert.ok(n,'No ruler in '+y);
+    assert.ok(rows.slice(0,n).every(r=>r.throne),'Rulers must lead '+y);
+  }
+}
 assert.equal(at(1082,'诸葛亮')[0].p.name,'诸葛亮');
 assert.equal(at(1082,'未找到这个名字').length,0);
 assert.equal(at(1082,'小屯村')[0].p.name, '妇好');
@@ -277,7 +298,7 @@ assertReading(1082, 'sushi', '定风波·莫听穿林打叶声');
 assertReading(756, 'dufu', '月夜');
 assertReading(757, 'dufu', '春望');
 assertReading(1134, 'liqingzhao', '打马图序');
-assert.deepEqual(readingsAt(208).names.map(r=>r.p.name), ['周瑜','孙权','刘备','曹操','黄盖']);
+assert.deepEqual(readingsAt(208).names.map(r=>r.p.name), ['周瑜','孙权','刘备','曹操','黄盖'], '208: nobody of the five was on a throne yet');
 assert.deepEqual(readingsAt(0), {dated:false, names:[]});
 assert.equal(readingsAt(-1250).dated, false, 'A Shang period is not an exact year');
 assert.ok(readingsAt(-1250).names.some(r=>r.p.name==='妇好'));
@@ -344,7 +365,10 @@ assert.ok(Object.keys(data.chronicle_picks).length >= 32);
 for (const [year, ids] of Object.entries(data.chronicle_picks)) {
   const {names, dated} = readingsAt(Number(year));
   assert.ok(dated && names.length <= 5);
-  assert.deepEqual(names.slice(0,ids.length).map(r=>r.p.id),ids,year);
+  // Hand-picked readings keep their order, apart from rulers moving to the front.
+  const picked=names.map(r=>r.p.id).filter(id=>ids.includes(id)), seated=names.filter(r=>r.throne).map(r=>r.p.id);
+  assert.deepEqual(picked,[...seated.filter(id=>ids.includes(id)),...ids.filter(id=>!seated.includes(id))],year);
+  assert.deepEqual(names.slice(0,seated.length).map(r=>r.p.id),seated,year);
   assert.ok(names.every(r=>r.moment && !['date','period','estimated'].includes(r.moment.kind)),year);
 }
 assert.equal(byId.get('simaqian').atlas.entries.find(e=>e.year===-110).place,'河洛之间');

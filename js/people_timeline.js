@@ -277,13 +277,13 @@
     }
     function pack() {
       if (compact) throw Error('Full records required');
-      const {periods,era_registry,chronicle_picks,read_together,calendar_notes} = catalog;
+      const {periods,era_registry,thrones,chronicle_picks,read_together,calendar_notes} = catalog;
       const people = entries.map(({person,moments})=>({
         ...brief(person),
         moments: [...moments].map(([y,m])=>[y,m.text,m.priority,m.kind,m.section])
       }));
       return {
-        directory:{readerVersion:1,periods,era_registry,chronicle_picks,read_together,calendar_notes,people,
+        directory:{readerVersion:1,periods,era_registry,thrones,chronicle_picks,read_together,calendar_notes,people,
           searchForms,workCount:[...workRows.values()].reduce((n,a)=>n+a.length,0)},
         works:collectWorks(),
         search:Object.fromEntries(entries.map(({person,index,raw})=>[person.id,raw.length ? [index,raw] : index]))
@@ -299,6 +299,36 @@
       });
       entries.forEach((entry,i)=>Object.assign(entry,next[i]));
       proseReady = true;
+    }
+    // Who sat on a throne. The era registry counts from the first full year of a
+    // reign and leaves out most regional courts, so a second list fills in both.
+    const thrones = new Map();
+    const MAIN = ['参考纪年','周王纪年','王年推定'];
+    function enthrone(id, from, to, main, title) {
+      if (!thrones.has(id)) thrones.set(id,[]);
+      thrones.get(id).push({from,to,tier:main ? 0 : 1,title});
+    }
+    for (const r of catalog.era_registry) enthrone(r.person_id,r.from,r.to,MAIN.includes(r.track));
+    for (const row of catalog.thrones || []) enthrone(...row);
+    // 0 the court whose calendar the map follows, 1 every other court, 2 a ruler who has
+    // already stepped down. An heir is not a ruler yet, and the dead no longer rule.
+    function throneOf(p, year) {
+      const spans = thrones.get(p.id);
+      if (!spans || (p.death != null && year > p.death)) return null;
+      let seat = null, past = false;
+      for (const s of spans) {
+        // The year of death still belongs to the reign when the next era began at once.
+        const last = s.to === p.death-1 || (s.to === -1 && p.death === 1) ? p.death : s.to;
+        if (s.from <= year && year <= last) {
+          if (!seat || s.tier < seat.tier || (s.tier === seat.tier && s.from < seat.from)) seat = s;
+        } else if (last < year) past = true;
+      }
+      return seat || (past ? {tier:2, from:year} : null);
+    }
+    function byThrone(a, b) {
+      if (!a.throne || !b.throne) return a.throne ? -1 : b.throne ? 1 : 0;
+      return a.throne.tier-b.throne.tier ||
+        (a.throne.tier === 0 ? a.throne.from-b.throne.from : (b.p.weight ?? weigh(b.p))-(a.p.weight ?? weigh(a.p)));
     }
     function at(year, query = '', partial = false, namesOnly = false) {
       if (!Number.isInteger(year) || year === 0) return [];
@@ -339,9 +369,10 @@
         const inheritedEra = !!reigns.length && p.death != null && year > p.death;
         const rank = q && keys.get(p.id)[0] === q ? -2 : q && keys.get(p.id).includes(q,2) ? -1 :
           reading ? -0.75+reading.priority/4 : inheritedEra ? 10 : moment?.priority ?? (reigns.length ? 5 : p.hasLife || p.life_story ? 6 : p.atlas ? 7 : inPeriod ? 9 : 8);
-        results.push({p, moment, reigns, rank, inheritedEra, reading});
+        results.push({p, moment, reigns, rank, inheritedEra, reading, throne:throneOf(p,year)});
       }
-      return results.sort((a,b) => a.rank - b.rank || (a.p.filter_start ?? 9999) - (b.p.filter_start ?? 9999)
+      // A search keeps its own order. A period opens with those who ruled it.
+      return results.sort((a,b) => (q ? 0 : byThrone(a,b)) || a.rank - b.rank || (a.p.filter_start ?? 9999) - (b.p.filter_start ?? 9999)
         || (a.p.succession_order ?? 999) - (b.p.succession_order ?? 999)
         || a.p.name.localeCompare(b.p.name,'zh-CN'));
     }
@@ -361,7 +392,7 @@
     // advances, a name moves only when somebody is born or dies.
     function company(rows, year) {
       const minor = ({p}) => p.birth != null && year - p.birth < 14 ? 1 : 0;
-      return [...rows].sort((a,b) => a.inheritedEra-b.inheritedEra || minor(a)-minor(b) ||
+      return [...rows].sort((a,b) => a.inheritedEra-b.inheritedEra || byThrone(a,b) || minor(a)-minor(b) ||
         (b.p.weight ?? 0)-(a.p.weight ?? 0) || (a.p.filter_start ?? 9999)-(b.p.filter_start ?? 9999) ||
         a.p.name.localeCompare(b.p.name,'zh-CN'));
     }
@@ -374,7 +405,7 @@
       const selected = picks.map(id => dated.find(r => r.p.id === id)).filter(Boolean);
       return {
         dated: dated.length > 0,
-        names: selected.concat((dated.length ? dated : rows).filter(r => !selected.includes(r))).slice(0,5)
+        names: selected.concat((dated.length ? dated : rows).filter(r => !selected.includes(r))).slice(0,5).sort(byThrone)
       };
     }
     const groupTitles = [...groups.values()].sort((a,b)=>a.start-b.start).map(g=>g.title);
