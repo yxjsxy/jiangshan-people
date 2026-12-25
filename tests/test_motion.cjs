@@ -92,7 +92,7 @@ for (const p of data.people) {
   assert.equal(html.match(/class="life-point /g).length,life.chapters.length);
   assert.ok(html.includes('编辑按各章史事所作的判断'));
 }
-assert.ok(curves>=301 && points>=2996,`${curves} ${points}`);
+assert.ok(curves>=428 && points>=4230,`${curves} ${points}`);
 assert.ok(played>600,String(played));
 const plain=data.people.find(p=>playable(p) && !p.life_story.fortunes);
 assert.ok(!lifeLine(plain,{esc,year}).includes('life-curve'));
