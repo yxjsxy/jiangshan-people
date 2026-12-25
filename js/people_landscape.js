@@ -138,9 +138,9 @@ export function installLandscape(app, library, {esc, formatYear}) {
     const box = [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
     const aspect = app._getViewportAspect();
     const phone = app._isMobileViewport();
-    const w = Math.max(FRAMES[year] ? 40 : least || (phone ? 150 : 190), (box[2]-box[0])*1.5, (box[3]-box[1])*1.55/aspect);
+    const w = Math.max(FRAMES[year] ? 40 : least || (phone ? 150 : 190), (box[2]-box[0])*1.5, (box[3]-box[1])*(phone ? 1.95 : 1.55)/aspect);
     const h = w*aspect;
-    closeUp = {x:(box[0]+box[2]-w)/2, y:(box[1]+box[3])/2-h*(phone ? .6 : .54), w, h};
+    closeUp = {x:(box[0]+box[2]-w)/2, y:(box[1]+box[3])/2-h*(phone ? .64 : .54), w, h};
     app._animateCameraTo(closeUp,{duration:1300});
   }
   function legend(diff, marks=[]) {
