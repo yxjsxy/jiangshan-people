@@ -192,7 +192,7 @@ for (const p of figures) {
   if (used.size) readings++;
 }
 const publication = JSON.parse(fs.readFileSync(path.join(root,'PUBLICATION.json'),'utf8'));
-assert.ok(excerpts>=3518 && readings>=638);
+assert.ok(excerpts>=4288 && readings>=831);
 // The ID in an already shared URL stays with its chapter after insertions.
 function sharedChapter(id, number) {
   const {chapters,chapter_refs:refs}=old.byId.get(id).life_story;
