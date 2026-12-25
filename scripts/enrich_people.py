@@ -113,11 +113,15 @@ class Editor:
         self.check(person['name'], title, appreciation, text)
         n = sum(s['id'].startswith('book_added_') for s in person['sources']) + 1
         locator = PUNCT.split(quotation)[0]
+        # 「@页名」直接指到那一页，其余用站内检索。
+        direct = page.startswith('@')
+        page = page.removeprefix('@')
         source = {
             'id': f'book_added_{n}', 'title': title,
-            'url': 'https://zh.wikisource.org/w/index.php?search=' + quote('"' + locator + '"'),
-            'type': '古籍原文 · 维基文库检索', 'locator': locator,
-            'note': f'站内检索「{locator}」。通行文本，版本间或有异字。',
+            'url': 'https://zh.wikisource.org/wiki/' + quote(page.replace(' ', '_'), safe='/()') if direct else
+                   'https://zh.wikisource.org/w/index.php?search=' + quote('"' + locator + '"'),
+            'type': '古籍原文 · ' + ('维基文库同卷' if direct else '维基文库检索'), 'locator': locator,
+            'note': f'{"页" if direct else "站"}内检索「{locator}」。通行文本，版本间或有异字。',
             'checked_on': ADDED,
         }
         source['cached_text'] = source['url']
@@ -241,6 +245,12 @@ class Editor:
             life = person['life_story']
             assert f[1] not in [w['title'] for w in life['works']], f[1]
             life['works'].append(self.work(person, f[1:9]))
+            # 书画没有全文可读，展开的是画史、题跋或碑文，按钮照实写。
+            if len(f) > 9 and f[9]:
+                life['works'][-1]['reading_label'] = f[9]
+            # 作年不详又该放在某一章旁边的，写明章题。
+            if len(f) > 10:
+                life['works'][-1]['after_chapter'] = [c['title'] for c in life['chapters']].index(f[10]) + 1
         for p in self.people:
             if p.get('life_story'):
                 p['life_story']['works'].sort(key=lambda w: w['after_chapter'] if w.get('added_on') else 0) \
