@@ -163,7 +163,9 @@
         const slot = document.getElementById('people-wait');
         if (!slot) return false;
         if (!slot.contains(note)) {
+          const lines = slot.querySelector('.people-lines');
           slot.replaceChildren(note);
+          if (lines) slot.append(lines);
           if (!status.querySelector('button')) status.textContent = '正在载入人物目录…';
         }
         return true;
@@ -258,14 +260,14 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=202c6ad9a7" />
+  <link rel="stylesheet" href="css/style.css?v=20418dcbd5" />
   <script defer src="js/china_geo_data.js?v=96d718aeda"></script>
   <script defer src="js/atlas_boot.js?v=00e45d7201"></script>
   <script defer src="js/map_data.js?v=45c421d3ea"></script>
   <script defer src="js/lore_core.js?v=4f0696fb4e"></script>
   <script type="module" src="js/people_origins.js?v=4b560ca72b"></script>
   <script type="module" src="js/people_early.js?v=03776c2cbb"></script>
-  <script defer id="atlas-app-script" src="js/app.js?v=ae015284ac" data-v-snapshots="007ee1040a" data-v-i18n="4b8567db51" data-v-lore="f86810e2e1" data-v-pinyin="eed9894376" data-v-hant="92035bd73f" data-v-quiz="9997602769" data-v-quiz-poster="0015952c6b" data-v-narrator="73d02113d4" data-v-sources="605d41e065" data-v-person="fe9f41dd32" data-v-genealogy="6999714eba" data-v-feedback="868c0c942f"></script>
+  <script defer id="atlas-app-script" src="js/app.js?v=68bae72166" data-v-snapshots="007ee1040a" data-v-i18n="4b8567db51" data-v-lore="f86810e2e1" data-v-pinyin="eed9894376" data-v-hant="92035bd73f" data-v-quiz="9997602769" data-v-quiz-poster="0015952c6b" data-v-narrator="73d02113d4" data-v-sources="605d41e065" data-v-person="fe9f41dd32" data-v-genealogy="6999714eba" data-v-feedback="868c0c942f"></script>
   <script defer src="js/atlas_search.js?v=0d3b9f16ea"></script>
   <script defer src="js/atlas_api.js?v=55f00c5abd"></script>
   <meta name="description" id="meta-description" content="交互式中国历史地图时间轴（约前1600年商代至现代，前403年以前为遗址与古都示意）：浏览18个朝代200+多阶段历史疆域、州郡道省政区、黄河改道水系、历代古城古今地名对照（点地溯源）、天下名关与青史人物行迹，支持现代省界对照、古地名挑战与简繁中英三语。" />
@@ -307,18 +309,18 @@
   <link data-font-href="css/fonts.css?v=419783f2cd" rel="stylesheet" media="print" onload="this.media='all'" />
 
 
-<link rel="stylesheet" href="css/people.css?v=f615e1fadf">
+<link rel="stylesheet" href="css/people.css?v=ddfab109fe">
   <link rel="modulepreload" href="js/people_life_story.js?v=0b9a4211d4" />
   <link rel="modulepreload" href="js/people_journey.js?v=17e444580c" />
   <link rel="modulepreload" href="js/people_year.js?v=eede4692cd" />
   <link rel="modulepreload" href="js/people_loader.js?v=5fe2f18e5c" />
   <link rel="modulepreload" href="js/people_timeline.js?v=832b5a8320" />
   <link rel="modulepreload" href="js/people_wiki.js?v=a9a387139e" />
-  <link rel="modulepreload" href="js/people_life_play.js?v=174e258f4a" />
+  <link rel="modulepreload" href="js/people_life_play.js?v=b297a044cf" />
   <link rel="modulepreload" href="js/people_folio.js?v=ca665e91b3" />
   <link rel="modulepreload" href="js/people_map_notes.js?v=a27ee38db5" />
   <link rel="modulepreload" href="js/people_readings.js?v=63a4946f28" />
-  <script async type="module" src="js/people_encyclopedia.js?v=7853686c55"></script>
+  <script async type="module" src="js/people_encyclopedia.js?v=8bc4d974bb"></script>
 </head>
 <body>
   <div id="atlas-shell">
@@ -446,6 +448,27 @@
     </header>
 
     <main id="workspace-body">
+      <script>
+        // Give the map and the reading pane their final places before either arrives, so that
+        // nothing jumps when they do. js/people_encyclopedia.js takes the pane over.
+        (function () {
+          var args = new URLSearchParams(location.search), main = document.currentScript.parentNode;
+          var bio = args.has('bio');
+          var phone = window.innerWidth <= 900, wide = null;
+          if (args.has('embed') || args.get('lang') === 'en' || (!bio &&
+              ['event', 'person', 'polity', 'trace', 'quiz'].some(function (k) { return args.has(k); }))) return;
+          main.classList.add('has-reader');
+          if (!bio && args.get('view') === 'chronicle') {
+            if (phone) main.classList.add('is-mobile-chronicle-open');
+            return;
+          }
+          main.classList.add('people-mode');
+          if (!bio) return;
+          try { wide = localStorage.getItem(phone ? 'jiangshan-reading-phone' : 'jiangshan-reading-wide'); } catch (e) {}
+          main.classList.add('has-article');
+          if (wide === null ? phone : wide === '1') main.classList.add('reading-wide');
+        })();
+      </script>
       <div id="viewport-frame">
         <div id="svg-stage-wrap">
           <svg id="atlas-svg" class="terrain-active" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="中国历史地图">
@@ -644,6 +667,22 @@
           历史疆域与政区为示意性近似，非精确测绘边界。地形晕渲据 SRTM、GMTED2010 公开高程数据。
         </div>
       </aside>
+      <script>
+        (function () {
+          var main = document.currentScript.parentNode;
+          if (!main.classList.contains('people-mode')) return;
+          var args = new URLSearchParams(location.search), y = args.has('year') ? Number(args.get('year')) : -1600;
+          var pane = document.createElement('aside');
+          pane.id = 'people-pane';
+          pane.setAttribute('aria-label', '同时期人物百科');
+          var date = Number.isInteger(y) && y && !args.has('period') ? (y < -841 ? '约' : '') + (y < 0 ? '前' + -y : y) + ' 年' : '';
+          pane.innerHTML = (args.has('bio') ? '<header class="people-heading"></header>' :
+            '<header class="people-heading"><div class="reader-views"><h2>同时期人物</h2></div><span class="people-count">' + date + '</span></header>') +
+            '<div id="people-wait"><p class="people-note" role="status">正在加载人物资料…</p>' +
+            '<div class="people-lines" aria-hidden="true">' + '<i></i><i></i><i></i>'.repeat(5) + '</div></div>';
+          main.appendChild(pane);
+        })();
+      </script>
     </main>
 
     <footer id="scrubber-dock" aria-label="历史年份时间轴">

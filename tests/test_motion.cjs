@@ -102,4 +102,40 @@ assert.equal(lifeLine(data.people.find(p=>!p.life_story),{esc,year}),'');
 const app=text('js/app.js');
 assert.match(app,/_autoplayDwellTicks\(stop\)/);
 assert.match(app,/_followTerritory\(/);
+// Light outlines -----------------------------------------------------------
+{
+  const app=text('js/app.js');
+  const from=app.indexOf('  const OUTLINE_SLACK'), to=app.indexOf('  // fine => path string');
+  assert.ok(from>0 && to>from);
+  const {lightLine,lightPath}=vm.runInNewContext('(()=>{'+app.slice(from,to)+';return {lightLine,lightPath}})()');
+  const points=d=>[...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m=>[+m[1],+m[2]]);
+  const away=([x,y],line)=>Math.min(...line.slice(1).map(([bx,by],i)=>{
+    const [ax,ay]=line[i], dx=bx-ax, dy=by-ay, l=dx*dx+dy*dy;
+    const u=l ? Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)) : 0;
+    return Math.hypot(x-ax-u*dx,y-ay-u*dy);
+  }));
+  // A coast with bays, in the density of the real borders.
+  const xs=[], ys=[];
+  for (let i=0;i<1500;i++) {
+    const a=i/1500*2*Math.PI, r=120+14*Math.sin(a*9)+3*Math.sin(a*41)+.15*Math.sin(a*733);
+    xs.push(400+r*Math.cos(a)); ys.push(300+r*Math.sin(a));
+  }
+  const ring=lightLine(xs,ys,xs.length,true), kept=points(ring);
+  assert.ok(ring.startsWith('M') && ring.endsWith('Z'));
+  assert.ok(kept.length>40 && kept.length<xs.length/3, kept.length+' points kept');
+  kept.push(kept[0]);
+  xs.forEach((x,i)=>assert.ok(away([x,ys[i]],kept)<=.2+.08));
+  // Open lines keep both ends, curves are followed, and separate pieces stay separate.
+  assert.equal(lightPath('M1 1L2 1L3 1L9 1'),'M1 1L9 1');
+  assert.equal((lightPath('M0 0L5 0L5 5L0 5ZM20 20L25 20L25 25Z').match(/M/g)||[]).length,2);
+  const bend=points(lightPath('M0 0Q10 0 10 10L10 20'));
+  assert.ok(bend.length>3 && Math.min(...bend.map(([x,y])=>Math.hypot(x-7.5,y-2.5)))<1);
+}
+{
+  // Rules that made every scrolled frame restyle the page, or repaint the map for ever.
+  const css=text('css/people.css')+text('css/style.css');
+  assert.ok(!/#workspace-body(?:\.[\w-]+|:not\([^)]*\))*:has\(/.test(css));
+  assert.ok(!/\.person-(?:article|main):has\(/.test(css));
+  assert.ok(!/animation:[^;}]*\binfinite\b/.test(css));
+}
 console.log(JSON.stringify({curves,points,played,landscape:data.landscape.length}));

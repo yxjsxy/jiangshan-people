@@ -9,7 +9,7 @@ import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=a9a387139e';
-import { lifeLine, bindLife } from './people_life_play.js?v=174e258f4a';
+import { lifeLine, bindLife } from './people_life_play.js?v=b297a044cf';
 import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
 (() => {
@@ -125,7 +125,7 @@ function applyWide() {
 function placeCard() {
   const article = pane.querySelector('.person-article'), card = article?.querySelector('.person-card');
   if (!card) return;
-  const aside = isWide() && window.innerWidth > 900;
+  const aside = isWide() && app._windowSize()[0] > 900;
   article.classList.toggle('has-side', aside);
   if (aside) { if (card.parentNode !== article) article.append(card); }
   else if (card.parentNode === article) article.querySelector('.reading-moment').after(card);
@@ -470,7 +470,8 @@ function results() {
       container.prepend(info);
     }
   };
-  if (app.isScrubbing) setTimeout(fill,90);
+  // The captions wait until the slider rests on a year.
+  if (app.isScrubbing) setTimeout(fill,240);
   else fill();
 }
 function list(restore=false) {
@@ -483,6 +484,7 @@ function list(restore=false) {
   chronicleOrigin = null;
   trail.length = 0;
   app._scheduleUrlSync();
+  document.querySelector('#workspace-body').classList.remove('has-article');
   pane.innerHTML = `<header class="people-heading">
     ${readerSwitch(false)}<span class="people-count" role="status"></span>
     <button class="icon-only" id="people-find" title="跨时期查找人物" aria-label="跨时期查找人物" aria-expanded="${searching}">${icon('search')}</button>
@@ -957,7 +959,7 @@ function renderDetail(p, focus, params) {
     ${p.brief ? `<p class="person-lead">${prose(window.buildPeopleTimeline.identityLine(p))}。</p>` : ''}
     <p class="reading-moment">${momentMarkup(highlight)}</p>
     ${lifeLine(p,{esc,year})}
-    ${wiki.card(p,timeline,app.year,window.innerWidth>900)}
+    ${wiki.card(p,timeline,app.year,app._windowSize()[0]>900)}
     ${story?`<h3 class="life-title">${lifeHeading(p.life_story.title)}</h3><p class="life-intro">${lead}</p>`:
       compact?'':`<p class="person-bio">${prose(p.bio)} ${sourceLink(p)}</p>`}`;
   const other = p.atlas?.bio && p.atlas.bio !== p.bio ? `<details class="synopsis"><summary>对读 · 江山时序小传</summary><p>${esc(p.atlas.bio)} ${sourceLink(p,["atlas"])}</p></details>` : '';
@@ -971,7 +973,8 @@ function renderDetail(p, focus, params) {
     ${referenceList(p)}
     ${p.facts ? '<p>速览中的字号、籍贯与谥号据本传和所引百科条目摘录，岁数按虚岁由生卒年推算。</p>' : ''}
     <p>生平据所列资料整理。${story ? "历史评价按署名来源转述。人物处境与作品的联系包含编辑解读，后世创作不可当作亲历。" : "资料有限时只列可查的事迹。"}纪年起讫与生卒分列。</p></details>`;
-  pane.innerHTML = heading + `<article class="person-article"><div class="person-main">${intro}
+  const told = story ? ' has-life' : '';
+  pane.innerHTML = heading + `<article class="person-article${told}"><div class="person-main${told}">${intro}
     ${outline ? '<div class="life-bar">' : ''}
     <nav class="reading-nav" aria-label="条目目录">
       ${outline ? `<button id="open-outline" aria-label="章节与作品目录" title="章节与作品目录" aria-controls="life-outline" aria-expanded="false">${icon('contents')}</button>` : ''}
@@ -992,6 +995,7 @@ function renderDetail(p, focus, params) {
     <a href="${esc(routeUrl(p))}" id="person-share">人物固定链接</a><button id="person-export">保存人物资料</button></div>
     ${portraitTools(p)}</div></article>`;
   const article = pane.querySelector('.person-article');
+  document.querySelector('#workspace-body').classList.add('has-article');
   bindFolios(article,p.life_story);
   applyWide();
   pane.querySelector('#reading-wide').onclick = () => {
@@ -1035,8 +1039,8 @@ function renderDetail(p, focus, params) {
       scheduled = false;
       const top = article.getBoundingClientRect().top;
       const pastHeading = name.getBoundingClientRect().bottom <= top;
-      toTop.hidden = !pastHeading;
-      yearBadge.hidden = pastHeading;
+      if (toTop.hidden === pastHeading) toTop.hidden = !pastHeading;
+      if (yearBadge.hidden !== pastHeading) yearBadge.hidden = pastHeading;
       const line = top + nav.offsetHeight + 28;
       let current;
       for (const {button, section} of contents) {
@@ -1051,12 +1055,10 @@ function renderDetail(p, focus, params) {
       }
       const told = chapter?.dataset.section.match(/^#life-chapter-(\d+)$/)?.[1];
       if (told) life?.seen(Number(told));
-      for (const {button} of outlineItems) {
-        if (button === chapter) button.setAttribute('aria-current','location');
-        else button.removeAttribute('aria-current');
-      }
-      for (const {button} of contents) {
-        if (button === current) button.setAttribute('aria-current','location');
+      for (const [list,here] of [[outlineItems,chapter],[contents,current]]) for (const {button} of list) {
+        // Several sections can share one button. Leave it alone unless its state changes.
+        if ((button === here) === button.hasAttribute('aria-current')) continue;
+        if (button === here) button.setAttribute('aria-current','location');
         else button.removeAttribute('aria-current');
       }
     }
@@ -1277,6 +1279,8 @@ function installChronicle() {
   bar.innerHTML = readerSwitch(true) + '<span class="people-count" role="status"></span>';
   bar.querySelector('.reader-switch').onclick = () => switchReader(true);
   chronicle.prepend(bar);
+  chronicle.classList.add('has-reader');
+  document.querySelector('#workspace-body').classList.add('has-reader');
   const summary = document.createElement('section');
   summary.id = 'chronicle-year';
   document.querySelector('#dynasty-summary').after(summary);
@@ -1434,12 +1438,16 @@ async function init() {
     window.addEventListener('jiangshan:atlas-ready',init,{once:true});
     return;
   }
-  pane = document.createElement('aside');
-  pane.id = 'people-pane';
-  pane.setAttribute('aria-label', '同时期人物百科');
-  pane.innerHTML = '<div id="people-wait"><p class="people-note" role="status">正在加载人物资料…</p></div>';
   const host = document.querySelector('#workspace-body');
-  host.append(pane);
+  // The page usually sets the pane out while it loads (see index.html).
+  pane = document.querySelector('#people-pane');
+  if (!pane) {
+    pane = document.createElement('aside');
+    pane.id = 'people-pane';
+    pane.setAttribute('aria-label', '同时期人物百科');
+    pane.innerHTML = '<div id="people-wait"><p class="people-note" role="status">正在加载人物资料…</p></div>';
+    host.append(pane);
+  }
   host.classList.add('people-mode');
   const b = document.createElement('button');
   b.id = 'act-people';
@@ -1529,6 +1537,7 @@ async function init() {
       landscape.sync();
       if (app.landscapeYears?.some(([y]) => y === app.year)) readEras();
     }
+    let listTimer;
     const jump = app.jumpToYear;
     app.jumpToYear = function(...args) {
       const before = this.year;
@@ -1543,7 +1552,11 @@ async function init() {
           trail.length = 0;
           // A reader who scrolled down during playback keeps that place.
           const top = this.playing ? pane.querySelector('.people-results')?.scrollTop : 0;
-          if (!pane.hidden) list();
+          clearTimeout(listTimer);
+          // In a drag the map is painted first and the names in a frame of their own.
+          if (!pane.hidden && this.isScrubbing) {
+            listTimer = setTimeout(() => { if (!pane.hidden && !selected && listYear !== app.year) list(); },34);
+          } else if (!pane.hidden) list();
           if (top) pane.querySelector('.people-results').scrollTop = top;
         }
         if (pane.hidden) syncChronicle();

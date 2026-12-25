@@ -558,6 +558,11 @@ h2 {
   contain: layout style;
 }
 
+/* The painted map slides on its own surface while the camera moves. */
+#svg-stage-wrap.is-gliding {
+  will-change: transform;
+}
+
 #atlas-svg {
   /* Keep map glyphs on local fonts: resizing SVG text backed by the segmented
      CJK web fonts is expensive in Chrome. UI/chronicle fonts stay unchanged. */
@@ -2704,7 +2709,9 @@ html[lang="en"] #gesture-guide {
 #chronicle-pane {
   padding: 18px 20px;
   overflow-y: auto;
-  background: linear-gradient(180deg, rgba(255, 252, 245, 0.7), rgba(235, 228, 214, 0.5));
+  /* The same tint as before over the parchment, but opaque: an opaque scroller moves without
+     being painted again. */
+  background: linear-gradient(180deg, #fbf8f0, #efe9dd) local, #f5f1e7;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -3227,7 +3234,8 @@ html.is-embed .timeline-crop-mask {
   position: absolute;
   top: 0;
   left: 0;
-  transform: translateX(-50%);
+  /* Centred on the year (--at), kept inside the rail (--rail). */
+  transform: translateX(clamp(0px, calc(var(--at, 0px) - 50%), max(0px, calc(var(--rail, 300px) - 100%))));
   background: var(--text-main);
   color: #f8f3e8;
   font-family: var(--serif-stack);
@@ -3242,7 +3250,7 @@ html.is-embed .timeline-crop-mask {
 #scrubber-Bubble::after {
   content: '';
   position: absolute;
-  left: var(--arrow-left, 50%);
+  left: clamp(8px, min(var(--at, 0px), max(calc(var(--at, 0px) - var(--rail, 300px) + 100%), 50%)), calc(100% - 8px));
   bottom: -4px;
   transform: translateX(-50%);
   border: 4px solid transparent;
@@ -4190,28 +4198,17 @@ html[lang="en"] .genealogy-list li {
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 3px rgba(181, 69, 47, 0.28));
 }
 
+/* The group fades as one picture (see _renderGhostDiff). Fading each line repainted the map. */
 .polity-ghost-path.is-fade {
-  animation: ghostFadeOut 2.8s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  stroke-opacity: 0.88;
+  fill: rgba(181, 69, 47, 0.12);
 }
 
 .polity-ghost-path.is-preview {
   stroke-opacity: 0.85;
   fill: rgba(181, 69, 47, 0.09);
-}
-
-@keyframes ghostFadeOut {
-  0%,
-  22% {
-    stroke-opacity: 0.88;
-    fill: rgba(181, 69, 47, 0.12);
-  }
-  100% {
-    stroke-opacity: 0;
-    fill: rgba(181, 69, 47, 0);
-  }
 }
 
 /* #4 Genealogy Card Active Dynasty Row Sync */
@@ -4522,7 +4519,7 @@ html[lang="en"] #act-toggle-pane .tp-label {
   stroke: currentColor;
   stroke-width: 1.3px;
   opacity: 0;
-  animation: journeyPulse 2.1s ease-out infinite;
+  animation: journeyPulse 2.1s ease-out 4;
 }
 
 @keyframes journeyPulse {
@@ -5426,11 +5423,17 @@ html[lang="en"] #act-toggle-pane .tp-label {
   stroke-width: 1.15;
   opacity: 0;
   pointer-events: none;
-  animation: capInkBreath 2.8s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  animation: capInkBreath 2.8s cubic-bezier(0.22, 0.61, 0.36, 1) 3;
 }
 
 .settlement-node .cap-breath-ring.is-delayed {
   animation-delay: 1.4s;
+}
+
+/* A cue for a reader who has not touched anything yet. While it breathes, the whole map is
+   painted again with every frame of a scroll or a drag, so the first touch ends it. */
+html.is-handled .cap-breath-ring {
+  display: none;
 }
 
 @keyframes capInkBreath {

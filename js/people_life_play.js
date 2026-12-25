@@ -79,9 +79,11 @@ export function bindLife(article, p, ctx) {
     return b ? {coord:[Number(b.dataset.lng),Number(b.dataset.lat)], place:b.textContent.replace(/^\s*地图看\s*/,'').split(' · ')[0].trim()} : null;
   }
   const places = () => chapters.map((_,i) => place(i));
-  let route = null;
+  let route = null, shown = null;
   function mark(i) {
     if (!playing) current = i;
+    if (i === shown) return;
+    shown = i;
     points.forEach((b,k) => b.classList.toggle('is-now', k === i));
     if (now && i >= 0) now.innerHTML = `<b>${esc(when(chapters[i]))}</b> ${esc(tag(i))}<button type="button" data-life-step="${i}">${esc(chapters[i].title)}</button>`;
   }
