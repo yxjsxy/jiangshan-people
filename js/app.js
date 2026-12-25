@@ -23,6 +23,89 @@
   const SHAPE_BBOX_WEAK = new WeakMap();
   const SHAPE_SIG_WEAK = new WeakMap();
   const PREF_BOUNDARY_MESH_CACHE = new WeakMap();
+  // At full-map scale several border points share one screen pixel. The light outline drops
+  // every point that sits closer than this (in map units) to the line without it.
+  const OUTLINE_SLACK = 0.2;
+  const lightLine = (xs, ys, n, closed) => {
+    if (n < 2) return '';
+    const keep = new Uint8Array(n);
+    keep[0] = keep[n - 1] = 1;
+    const stack = [];
+    if (closed && n > 3) {
+      // A ring has no natural ends: split it at the point farthest from its start.
+      let far = 0;
+      let split = 0;
+      for (let i = 1; i < n; i++) {
+        const d = (xs[i] - xs[0]) ** 2 + (ys[i] - ys[0]) ** 2;
+        if (d > far) { far = d; split = i; }
+      }
+      keep[split] = 1;
+      stack.push(0, split, split, n - 1);
+    } else stack.push(0, n - 1);
+    const limit = OUTLINE_SLACK * OUTLINE_SLACK;
+    while (stack.length) {
+      const b = stack.pop();
+      const a = stack.pop();
+      if (b - a < 2) continue;
+      const ax = xs[a], ay = ys[a], dx = xs[b] - ax, dy = ys[b] - ay;
+      const len = dx * dx + dy * dy;
+      let worst = limit;
+      let at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const px = xs[i] - ax, py = ys[i] - ay;
+        let u = len ? (px * dx + py * dy) / len : 0;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const ex = px - u * dx, ey = py - u * dy, d = ex * ex + ey * ey;
+        if (d > worst) { worst = d; at = i; }
+      }
+      if (at > 0) {
+        keep[at] = 1;
+        stack.push(a, at, at, b);
+      }
+    }
+    let out = '';
+    let last = '';
+    for (let i = 0; i < n; i++) {
+      if (!keep[i]) continue;
+      const pt = Math.round(xs[i] * 10) / 10 + ' ' + Math.round(ys[i] * 10) / 10;
+      if (pt === last) continue;
+      out += (out ? 'L' : 'M') + pt;
+      last = pt;
+    }
+    return out && closed ? out + 'Z' : out;
+  };
+  // The same for a finished path string made of absolute M, L, Q and Z commands.
+  const lightPath = (d) => {
+    let out = '';
+    let xs = [];
+    let ys = [];
+    const flush = (closed) => {
+      if (xs.length > 1) out += lightLine(xs, ys, xs.length, closed);
+      xs = [];
+      ys = [];
+    };
+    for (const [, cmd, args] of d.matchAll(/([MLQZ])([^MLQZ]*)/g)) {
+      if (cmd === 'Z') { flush(true); continue; }
+      if (cmd === 'M') flush(false);
+      const v = args.trim().split(/[\s,]+/).map(Number);
+      if (cmd === 'Q') bend(xs, ys, xs[xs.length - 1], ys[ys.length - 1], v[0], v[1], v[2], v[3]);
+      else for (let i = 0; i + 1 < v.length; i += 2) { xs.push(v[i]); ys.push(v[i + 1]); }
+    }
+    flush(false);
+    return out;
+  };
+  const bend = (xs, ys, x0, y0, cx, cy, x1, y1) => {
+    for (let i = 1; i <= 4; i++) {
+      const u = i / 4, w = 1 - u;
+      xs.push(w * w * x0 + 2 * w * u * cx + u * u * x1);
+      ys.push(w * w * y0 + 2 * w * u * cy + u * u * y1);
+    }
+  };
+  // fine => path string; the light string is worked out once.
+  const outlineOf = (d) => {
+    let light;
+    return (fine) => (fine ? d : (light ??= lightPath(d)));
+  };
   const setSvgAttribute = (node, name, value) => {
     const text = String(value);
     if (node.getAttribute(name) !== text) node.setAttribute(name, text);
@@ -132,6 +215,45 @@
       return out ? out + 'Z' : '';
     }
 
+    // light: the same outline through the filter of lightLine.
+    lightRingToSvgPath(ring, smooth) {
+      if (!ring || ring.length < 2) return '';
+      const count = ring.length;
+      const xs = [];
+      const ys = [];
+      let n = count;
+      if (
+        n > 3 &&
+        Math.abs(ring[0][0] - ring[n - 1][0]) < 1e-6 &&
+        Math.abs(ring[0][1] - ring[n - 1][1]) < 1e-6
+      ) {
+        n--;
+      }
+      const px = new Float64Array(n);
+      const py = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const p = this.toScreen(ring[i][0], ring[i][1]);
+        px[i] = p[0];
+        py[i] = p[1];
+      }
+      if (!smooth || n < 3) return lightLine(px, py, n, true);
+      for (let i = 0; i < n; i++) {
+        const prev = i ? i - 1 : n - 1;
+        const next = i + 1 < n ? i + 1 : 0;
+        const ax = px[i] - px[prev], ay = py[i] - py[prev], al = Math.hypot(ax, ay);
+        const bx = px[next] - px[i], by = py[next] - py[i], bl = Math.hypot(bx, by);
+        const inT = al >= 1.6 ? Math.min(0.28, 4.2 / al) : 0;
+        const outT = bl >= 1.6 ? Math.min(0.28, 4.2 / bl) : 0;
+        const ex = px[i] - ax * inT, ey = py[i] - ay * inT;
+        const sx = px[i] + bx * outT, sy = py[i] + by * outT;
+        xs.push(ex);
+        ys.push(ey);
+        if (inT && outT) bend(xs, ys, ex, ey, px[i], py[i], sx, sy);
+        else if (outT) { xs.push(sx); ys.push(sy); }
+      }
+      return lightLine(xs, ys, xs.length, true);
+    }
+
     smoothRingToSvgPath(ring) {
       if (!ring || ring.length < 3) return '';
       let n = ring.length;
@@ -215,12 +337,13 @@
         .join('');
     }
 
-    shapeToSvgPath(shapeObj, smooth = true) {
+    shapeToSvgPath(shapeObj, smooth = true, fine = true) {
       if (!shapeObj) return '';
-      const cacheKey = smooth ? '_svgPathSmooth' : '_svgPath';
+      const cacheKey = (smooth ? '_svgPathSmooth' : '_svgPath') + (fine ? '' : 'Light');
       if (shapeObj[cacheKey] !== undefined) return shapeObj[cacheKey];
       const fn = (r, idx) => {
         const oriented = this._orientRing(r, idx > 0);
+        if (!fine) return this.lightRingToSvgPath(oriented, smooth);
         return smooth ? this.smoothRingToSvgPath(oriented) : this.ringToSvgPath(oriented);
       };
       let d = '';
@@ -1313,7 +1436,7 @@
           return Math.max(0.65, Math.min(1.45, r.height / r.width));
         }
       }
-      if (typeof window !== 'undefined' && window.innerWidth < window.innerHeight) {
+      if (typeof window !== 'undefined' && this._windowSize()[0] < this._windowSize()[1]) {
         return 1.24;
       }
       return 0.7;
@@ -1435,16 +1558,29 @@
       const d = this.dynasties?.[this.dynastyIdx];
       if (d?.isSiteMap) return this.origins.camera(this);
       if (typeof window !== 'undefined') {
-        if (window.innerWidth <= 900 && window.innerWidth < window.innerHeight) {
+        const [vw, vh] = this._windowSize();
+        if (vw <= 900 && vw < vh) {
           const w = 340;
           const h = Math.round(w * this._getViewportAspect());
           return { x: 430, y: 225, w, h, zoom: 1000 / w };
         }
-        if (window.innerWidth <= 900) {
+        if (vw <= 900) {
           return { x: 410, y: 220, w: 380, h: 420, zoom: 1000 / 380 };
         }
       }
       return { x: 350, y: 215, w: 500, h: 420, zoom: 2 };
+    }
+
+    // On a phone, reading innerWidth lays the page out first. Ask once per resize.
+    _windowSize() {
+      if (!this._windowSizeSeen) {
+        this._windowSizeSeen = [window.innerWidth, window.innerHeight];
+        if (!this._windowSizeWatched && typeof window.addEventListener === 'function') {
+          this._windowSizeWatched = true;
+          window.addEventListener('resize', () => { this._windowSizeSeen = null; }, true);
+        }
+      }
+      return this._windowSizeSeen;
     }
 
     _id(id) {
@@ -1458,6 +1594,36 @@
       }
       if (parent) parent.appendChild(node);
       return node;
+    }
+
+    // A path drawn light at full-map scale and in full once the reader zooms in.
+    _outlineNode(outline, attrs, parent) {
+      const node = this._svgNode('path', { d: outline(Boolean(this._fineOutlines)), ...attrs }, parent);
+      node._outline = outline;
+      node._fine = Boolean(this._fineOutlines);
+      return node;
+    }
+
+    // For a path that was off the map when the level of detail changed.
+    _freshOutline(node) {
+      const fine = Boolean(this._fineOutlines);
+      if (!node._outline || node._fine === fine) return;
+      node._fine = fine;
+      node.setAttribute('d', node._outline(fine));
+    }
+
+    _syncOutlines() {
+      if (!this.svg || !this.svg.querySelectorAll) return;
+      const rect = this._cameraViewportRect || this._getUnscaledSvgRect();
+      if (!rect || !rect.width) return;
+      const px = Math.min(rect.width / this.camera.w, rect.height / this.camera.h) *
+        Math.sqrt(Math.max(1, window.devicePixelRatio || 1));
+      const fine = px > (this._fineOutlines ? 2 : 2.2);
+      if (fine === Boolean(this._fineOutlines)) return;
+      this._fineOutlines = fine;
+      this.svg.querySelectorAll('path').forEach((node) => {
+        this._freshOutline(node);
+      });
     }
 
     _bindDom() {
@@ -2787,34 +2953,42 @@
     _buildTerrainRivers() {
       if (!this.hydroData) return;
       this.activeHydroMask = this._hydroMask(this.year);
-      if (this.grpPaleoSea) {
-        this.grpPaleoSea.innerHTML = '';
-        for (const ps of this.hydroData.paleoSea || []) {
-          if (!this._isHydroVisible(ps, this.year)) continue;
-          const d = this.projector.multiRingsToSvgPath(ps.polys || []);
-          if (!d) continue;
-          this._svgNode(
-            'path',
-            { d, class: 'paleo-sea', 'fill-rule': 'evenodd' },
-            this.grpPaleoSea
-          );
+      const { rivers = [], lakes = [], paleoSea = [] } = this.hydroData;
+      const seen = (list) => list.filter((item) => this._isHydroVisible(item, this.year));
+      // A path stays in place for as long as its water does.
+      const kept = (this._hydroNodes ??= new Map());
+      const keep = (item, part, draw, attrs) => {
+        const key = part + (this._hydroIds ??= new WeakMap()).get(item);
+        if (kept.has(key)) return kept.get(key);
+        const d = draw();
+        const node = d ? this._outlineNode(outlineOf(d), attrs) : null;
+        kept.set(key, node);
+        return node;
+      };
+      if (this._drawnHydro !== this.hydroData) {
+        this._drawnHydro = this.hydroData;
+        kept.clear();
+        this._hydroIds = new WeakMap();
+        [...rivers, ...lakes, ...paleoSea].forEach((item, i) => this._hydroIds.set(item, i));
+      }
+      const settle = (parent, nodes) => {
+        const wanted = new Set(nodes);
+        for (const child of Array.from(parent.children)) if (!wanted.has(child)) child.remove();
+        let at = parent.firstChild;
+        for (const node of nodes) {
+          if (node === at) { at = at.nextSibling; continue; }
+          this._freshOutline(node);
+          parent.insertBefore(node, at);
         }
+      };
+      if (this.grpPaleoSea) {
+        settle(this.grpPaleoSea, seen(paleoSea).map((ps) =>
+          keep(ps, 's', () => this.projector.multiRingsToSvgPath(ps.polys || []), { class: 'paleo-sea', 'fill-rule': 'evenodd' })
+        ).filter(Boolean));
       }
       if (!this.grpRivers) return;
-      this.grpRivers.innerHTML = '';
 
-      // 1. Render lakes first (underneath river inflows/outflows)
-      for (const lk of this.hydroData.lakes || []) {
-        if (!this._isHydroVisible(lk, this.year)) continue;
-        const d = (lk.rings || []).map((r) => this.projector.ringToSvgPath(r)).join('');
-        if (!d) continue;
-        const lkCls = lk.rank <= 2 ? 'hydro-lake rank-major' : 'hydro-lake';
-        this._svgNode('path', { d, class: lkCls }, this.grpRivers);
-      }
-
-      // 2. Render subtle parchment casing under trunk rivers (Yangtze, Yellow, Huai)
-      for (const riv of this.hydroData.rivers || []) {
-        if (riv.rank !== 1 || !this._isHydroVisible(riv, this.year)) continue;
+      const course = (riv) => {
         let d = '';
         for (const line of riv.lines || []) {
           for (let i = 0; i < line.length; i++) {
@@ -2822,35 +2996,26 @@
             d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1);
           }
         }
-        if (!d) continue;
-        this._svgNode('path', { d, class: 'hydro-river-casing' }, this.grpRivers);
-      }
-
-      // 3. Render river strokes by rank hierarchy
-      for (const riv of this.hydroData.rivers || []) {
-        if (!this._isHydroVisible(riv, this.year)) continue;
-        let d = '';
-        for (const line of riv.lines || []) {
-          for (let i = 0; i < line.length; i++) {
-            const [px, py] = this.projector.toScreen(line[i][0], line[i][1]);
-            d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1);
-          }
-        }
-        if (!d) continue;
-        const rankCls =
-          riv.rank === 1
-            ? 'rank-trunk'
-            : riv.rank === 2
-              ? 'rank-major'
-              : riv.rank <= 4
-                ? 'rank-med'
-                : 'rank-minor';
-        this._svgNode(
-          'path',
-          { d, class: `hydro-river ${rankCls}` },
-          this.grpRivers
-        );
-      }
+        return d;
+      };
+      const water = [
+        // 1. Lakes first (underneath river inflows/outflows)
+        ...seen(lakes).map((lk) => keep(
+          lk, 'l', () => (lk.rings || []).map((r) => this.projector.ringToSvgPath(r)).join(''),
+          { class: lk.rank <= 2 ? 'hydro-lake rank-major' : 'hydro-lake' }
+        )),
+        // 2. Subtle parchment casing under trunk rivers (Yangtze, Yellow, Huai)
+        ...seen(rivers).filter((riv) => riv.rank === 1).map((riv) => keep(
+          riv, 'c', () => course(riv), { class: 'hydro-river-casing' }
+        )),
+        // 3. River strokes by rank hierarchy
+        ...seen(rivers).map((riv) => keep(riv, 'r', () => course(riv), {
+          class: `hydro-river ${
+            riv.rank === 1 ? 'rank-trunk' : riv.rank === 2 ? 'rank-major' : riv.rank <= 4 ? 'rank-med' : 'rank-minor'
+          }`,
+        })),
+      ].filter(Boolean);
+      settle(this.grpRivers, water);
 
       // 4. Render classical & bilingual water and mountain-range captions
       for (const lb of this.hydroData.labels || []) {
@@ -3062,12 +3227,9 @@
           ? this.projector.multiRingsToSvgPath(prov.rings)
           : (bounds.provPaths && bounds.provPaths.get(prov)) ||
             this.projector.multiRingsToSvgPath(prov.rings);
-        const path = this._svgNode(
-          'path',
-          {
-            d: pathD,
-            class: isDash ? 'province-shape maritime-dash' : 'province-shape',
-          },
+        const path = this._outlineNode(
+          outlineOf(pathD),
+          { class: isDash ? 'province-shape maritime-dash' : 'province-shape' },
           this.grpProvinces
         );
         if (isDash) {
@@ -3088,29 +3250,17 @@
       const tiles = bounds.tiles && bounds.tiles.length ? bounds.tiles : [bounds];
       for (const tile of tiles) {
         if (tile.combined) {
-          this._svgNode(
-            'path',
-            { d: tile.combined, class: 'province-boundary-casing' },
-            this.grpProvinces
-          );
+          this._outlineNode(outlineOf(tile.combined), { class: 'province-boundary-casing' }, this.grpProvinces);
         }
       }
       for (const tile of tiles) {
         if (tile.interior) {
-          this._svgNode(
-            'path',
-            { d: tile.interior, class: 'province-boundary-interior' },
-            this.grpProvinces
-          );
+          this._outlineNode(outlineOf(tile.interior), { class: 'province-boundary-interior' }, this.grpProvinces);
         }
       }
       for (const tile of tiles) {
         if (tile.outer) {
-          this._svgNode(
-            'path',
-            { d: tile.outer, class: 'province-boundary-outer' },
-            this.grpProvinces
-          );
+          this._outlineNode(outlineOf(tile.outer), { class: 'province-boundary-outer' }, this.grpProvinces);
         }
       }
       for (const dp of dashPaths) {
@@ -3123,9 +3273,9 @@
     _buildNeighborCountries() {
       const list = Array.isArray(this.snapshots.neighbors) ? this.snapshots.neighbors : [];
       for (const item of list) {
-        const path = this._svgNode(
-          'path',
-          { d: this.projector.shapeToSvgPath(item.shape, false), class: 'neighbor-shape' },
+        const path = this._outlineNode(
+          (fine) => this.projector.shapeToSvgPath(item.shape, false, fine),
+          { class: 'neighbor-shape' },
           this.grpNeighbors
         );
         path.dataset.countryTitle = item.title;
@@ -3282,7 +3432,11 @@
     }
 
     _renderDynasty(dynasty, prevSnap = null) {
-      document.documentElement.style.setProperty('--dynasty-accent', dynasty.tint);
+      // Set where it is used. On the root it would restyle the whole document.
+      const accented = this._id('chronicle-pane');
+      if (accented && accented.style && accented.style.setProperty && !this.activePolity) {
+        accented.style.setProperty('--dynasty-accent', dynasty.tint);
+      }
       if (this.svg && dynasty && dynasty.key) {
         if (this.svg.dataset) {
           this.svg.dataset.dynasty = dynasty.key;
@@ -3491,12 +3645,12 @@
         const prefGroup = this._svgNode('g', {}, this.grpPrefectures);
         const meshD = this._buildPrefectureBoundaryPath(prefs);
         if (meshD) {
-          this._svgNode('path', { d: meshD, class: 'prefecture-boundary-mesh' }, prefGroup);
+          this._outlineNode(outlineOf(meshD), { class: 'prefecture-boundary-mesh' }, prefGroup);
         }
         for (const pref of prefs || []) {
-          const path = this._svgNode(
-            'path',
-            { d: this.projector.shapeToSvgPath(pref.shape), class: 'prefecture-shape' },
+          const path = this._outlineNode(
+            (fine) => this.projector.shapeToSvgPath(pref.shape, true, fine),
+            { class: 'prefecture-shape' },
             prefGroup
           );
           path.dataset.prefTitle = pref.title;
@@ -3523,16 +3677,12 @@
       }
       const regBoundaryPath = this._buildRegionBoundaryPath(snap);
       if (regBoundaryPath) {
-        this._svgNode(
-          'path',
-          { d: regBoundaryPath, class: 'region-shape-casing', ...clipAttr },
-          regGroup
-        );
-        this._svgNode(
-          'path',
-          { d: regBoundaryPath, class: 'region-shape', ...clipAttr },
-          regGroup
-        );
+        const outline = snap._regionOutline || outlineOf(regBoundaryPath);
+        if (!snap._regionOutline) {
+          Object.defineProperty(snap, '_regionOutline', { value: outline, enumerable: false });
+        }
+        this._outlineNode(outline, { class: 'region-shape-casing', ...clipAttr }, regGroup);
+        this._outlineNode(outline, { class: 'region-shape', ...clipAttr }, regGroup);
       }
 
       for (const reg of snap.regions || []) {
@@ -3599,16 +3749,14 @@
 
       for (const pol of sorted) {
         const isN = pol.role === 'neighbor';
-        const attrs = {
-          d: this.projector.shapeToSvgPath(pol.shape),
-          class: `polity-shape ${pol.role}`,
-        };
+        const outline = (fine) => this.projector.shapeToSvgPath(pol.shape, true, fine);
+        const attrs = { class: `polity-shape ${pol.role}` };
         if (!isN) {
           attrs.fill = pol.tint;
           attrs.stroke = pol.tint;
-          ownPaths.push(attrs.d);
+          ownPaths.push(outline);
         }
-        const path = this._svgNode('path', attrs, polGroup);
+        const path = this._outlineNode(outline, attrs, polGroup);
         path.dataset.polityTitle = pol.title;
         path.dataset.polityRole = pol.role;
 
@@ -3637,13 +3785,26 @@
       // outline as the only border and coastline drawn.
       this._prefClipActive = ownPaths.length > 0;
       const clipPath = this.prefClipPath;
-      if (clipPath && typeof clipPath.setAttribute === 'function') clipPath.setAttribute('d', ownPaths.join(''));
+      if (clipPath && typeof clipPath.setAttribute === 'function') {
+        clipPath._outline = (fine) => ownPaths.map((outline) => outline(fine)).join('');
+        clipPath._fine = Boolean(this._fineOutlines);
+        clipPath.setAttribute('d', clipPath._outline(Boolean(this._fineOutlines)));
+      }
 
-      const prefHidden = Boolean(
+      const prefOff = Boolean(
         this.grpPrefectures &&
           this.grpPrefectures.classList &&
           this.grpPrefectures.classList.contains('is-hidden')
       );
+      this._regionsLate = Boolean(
+        !prefOff &&
+          this.isScrubbing &&
+          Array.isArray(snap.regions) &&
+          snap.regions.length &&
+          snap._cachedRegionBoundaryPath === undefined
+      );
+      const prefHidden = prefOff || this._regionsLate;
+      if (this._regionsLate) this._scheduleScrubSettle();
       if (prefHidden) {
         if (this._prefShapesGroup || this._regOverlayGroup || this.grpPrefectures.firstChild) {
           this.grpPrefectures.innerHTML = '';
@@ -4377,7 +4538,7 @@
       if (!dynasty || !Array.isArray(dynasty.settlements)) return null;
       const z = 1000 / this.camera.w;
       const tier2MinZoom =
-        typeof window !== 'undefined' && window.innerWidth <= 900 ? 3.2 : 2.22;
+        typeof window !== 'undefined' && this._windowSize()[0] <= 900 ? 3.2 : 2.22;
       const showTier2 = z >= tier2MinZoom;
       let best = null;
       let bestKm = maxKm;
@@ -4997,7 +5158,7 @@
       if (
         !isAuto &&
         typeof window !== 'undefined' &&
-        window.innerWidth <= 900 &&
+        this._windowSize()[0] <= 900 &&
         !this._id('genealogy-card').classList.contains('is-hidden')
       ) {
         this.closeGenealogyCard();
@@ -5239,7 +5400,10 @@
     // settles), so pan and zoom frames reuse it without layout reads.
     _milestoneAnchorLabel(am, sx, sy, scale, rect, px, py) {
       if (!am || !this.svg) return null;
-      const moving = Boolean(this.svg.classList && this.svg.classList.contains('is-camera-moving'));
+      const moving = Boolean(
+        (this.svg.classList && this.svg.classList.contains('is-camera-moving')) ||
+          (this._stageWrap && this._stageWrap.style && this._stageWrap.style.transform)
+      );
       const key = `${sx.toFixed(1)},${sy.toFixed(1)}:${this.camera.w.toFixed(1)}`;
       if (!moving && am._labelKey !== key && typeof this.svg.querySelectorAll === 'function') {
         am._labelKey = key;
@@ -5464,7 +5628,7 @@
         }
       }
       if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
-      if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      if (typeof window !== 'undefined' && this._windowSize()[0] <= 900) {
         this._fitMobileBox(minX, minY, maxX, maxY);
         return;
       }
@@ -6006,7 +6170,8 @@
       const pane = this._id('chronicle-pane');
       if (pane) {
         if (pane.classList) pane.classList.remove('is-polity-mode');
-        if (pane.style && pane.style.removeProperty) pane.style.removeProperty('--dynasty-accent');
+        const own = this.dynasties?.[this.dynastyIdx]?.tint;
+        if (pane.style && pane.style.setProperty && own) pane.style.setProperty('--dynasty-accent', own);
       }
       const back = this._id('polity-backbar');
       if (back && back.classList) back.classList.add('is-hidden');
@@ -6199,16 +6364,13 @@
       const curNonNeighbors = ((curSnap && curSnap.polities) || []).filter(
         (p) => p.role !== 'neighbor'
       );
-      const curPaths = new Set(
-        curNonNeighbors.map((p) => `${p.title}:${this.projector.shapeToSvgPath(p.shape)}`)
-      );
-      const curShapes = new Set(
-        curNonNeighbors.map((p) => this.projector.shapeToSvgPath(p.shape))
-      );
+      const outline = (p) => this.projector.shapeToSvgPath(p.shape, true, Boolean(this._fineOutlines));
+      const curPaths = new Set(curNonNeighbors.map((p) => `${p.title}:${outline(p)}`));
+      const curShapes = new Set(curNonNeighbors.map(outline));
 
       const candidates = refSnap.polities.filter((p) => p.role !== 'neighbor');
       const diffCandidates = candidates.filter((pol) => {
-        const dStr = this.projector.shapeToSvgPath(pol.shape);
+        const dStr = outline(pol);
         return dStr && !curPaths.has(`${pol.title}:${dStr}`) && !curShapes.has(dStr);
       });
       const listToRender =
@@ -6220,7 +6382,7 @@
 
       let count = 0;
       for (const pol of listToRender) {
-        const dStr = this.projector.shapeToSvgPath(pol.shape);
+        const dStr = outline(pol);
         if (!dStr) continue;
         const ghostPath = this._svgNode(
           'path',
@@ -6237,20 +6399,43 @@
         }
         count++;
       }
+      if (this._ghostFade) this._ghostFade.cancel();
+      this._ghostFade = null;
+      if (count > 0 && mode === 'fade' && typeof this.grpGhostDiff.animate === 'function') {
+        // Safari on a phone paints the realm again for every shade of the fade: give it six.
+        const phoneSafari = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none');
+        this._ghostFade = this.grpGhostDiff.animate(
+          [
+            { opacity: 1 },
+            { opacity: 1, offset: 0.22, easing: phoneSafari ? 'steps(6)' : 'cubic-bezier(0.22, 0.61, 0.36, 1)' },
+            { opacity: 0 },
+          ],
+          { duration: 2800, fill: 'forwards' }
+        );
+      }
       if (count > 0 && mode === 'fade') {
         this.ghostTimer = setTimeout(() => {
           if (this.grpGhostDiff) this.grpGhostDiff.innerHTML = '';
+          if (this._ghostFade) this._ghostFade.cancel();
+          this._ghostFade = null;
           this.ghostTimer = null;
         }, 2850);
       }
     }
 
     _clearPreviewGhost() {
-      if (!this.grpGhostDiff || this.ghostTimer) return;
+      clearTimeout(this._ghostWait);
+      if (!this.grpGhostDiff || this.ghostTimer || !this.grpGhostDiff.firstChild) return;
       this.grpGhostDiff.innerHTML = '';
     }
 
+    // Rows also pass under a resting pointer while the list scrolls. Draw for a row that stays.
     _previewStageGhost(snapKey) {
+      clearTimeout(this._ghostWait);
+      this._ghostWait = setTimeout(() => this._drawStageGhost(snapKey), 130);
+    }
+
+    _drawStageGhost(snapKey) {
       if (!snapKey || snapKey === this.activeSnapKey) return;
       const snap = this.snapshots && this.snapshots[snapKey];
       if (snap) {
@@ -7097,12 +7282,42 @@
       const clearHold = () => { if (hold && hold.t) clearTimeout(hold.t); stopPan(); const h = hold; hold = null; return h; };
       const vpRect = () => { const v = this._id('scrubber-viewport'); return (v && v.getBoundingClientRect && v.getBoundingClientRect()) || track.getBoundingClientRect(); };
       const movedFromClick = (e) => Math.hypot(e.clientX - edgeClick.x, e.clientY - edgeClick.y) > 4;
+      // One year costs a redraw of the map and the pane. Where that is slow, the thumb and its
+      // date keep up with the finger, and the map follows as fast as it can be drawn.
+      let late = null, drawing = false, restUntil = 0, lateRaf = null;
+      const jump = (y, revealScrubber) => {
+        late = null;
+        const paced = this.isScrubbing && typeof requestAnimationFrame === 'function';
+        const began = paced ? performance.now() : 0;
+        this.jumpToYear(y, { revealScrubber });
+        if (!paced) return;
+        drawing = true;
+        // The second frame starts only once the first has been painted.
+        requestAnimationFrame(() => requestAnimationFrame((now) => {
+          const cost = now - began;
+          drawing = false;
+          restUntil = cost > 42 ? now + Math.min(140, cost * 0.8) : 0;
+        }));
+      };
+      const catchUp = () => {
+        lateRaf = null;
+        if (late === null || !scrubbing) return;
+        if (drawing || performance.now() < restUntil) { lateRaf = requestAnimationFrame(catchUp); return; }
+        jump(late.y, late.reveal);
+      };
       const scrubAt = (cx, skip = true, revealScrubber = !edgeClick) => {
         const r = mousePan || (hold && hold.z) || !(rect && rect.width) ? track.getBoundingClientRect() : rect;
         if (!r || !r.width) return;
         let y = Math.max(this.minYear, Math.min(this.maxYear, this._progressToYear((cx - r.left) / r.width)));
         if (y === 0) y = this.year < 0 ? 1 : -1;
-        if (!skip || y !== this.year) this.jumpToYear(y, { revealScrubber });
+        if (skip && y === this.year && late === null) return;
+        if (this.isScrubbing && (drawing || performance.now() < restUntil)) {
+          late = { y, reveal: revealScrubber };
+          this._previewScrub(y);
+          if (lateRaf === null) lateRaf = requestAnimationFrame(catchUp);
+          return;
+        }
+        jump(y, revealScrubber);
       };
       const panStep = () => {
         panRaf = null;
@@ -7162,6 +7377,7 @@
           if (this.grpGhostDiff) this.grpGhostDiff.innerHTML = '';
         }
         pendingX = e.clientX;
+        this._scrubMovedAt = performance.now();
         if (mousePan || (hold && hold.z)) {
           const r = vpRect(), right = r.left + r.width;
           if (mousePan) pendingX = Math.max(r.left, Math.min(right, pendingX));
@@ -7183,7 +7399,11 @@
         if (this.svg && this.svg.classList) this.svg.classList.remove('is-scrubbing');
         const yearBeforeFlush = this.year;
         // A year rounded just outside the viewport must not recenter a mouse pan on release.
+        if (lateRaf !== null) { cancelAnimationFrame(lateRaf); lateRaf = null; }
         if (x !== null) scrubAt(x, true, !mousePan);
+        else if (late !== null) jump(late.y, !mousePan);
+        late = null;
+        if (dragged) this._settleScrub();
         if (h && h.z) this._setScrubberView(h.prev.start, h.prev.end);
         if (!cancel && !mousePan) this._revealScrubberYear();
         mousePan = false;
@@ -7697,19 +7917,60 @@
         bubble.style.visibility = '';
         return;
       }
-      const railW = viewport.clientWidth || this._scrubberRailWidth || 300;
+      // CSS keeps the bubble inside the rail (see #scrubber-Bubble), so its width is never
+      // read here: a read would lay the whole page out again on every step of a drag.
+      const railW = this._scrubberRailWidth || viewport.clientWidth || 300;
       this._scrubberRailWidth = railW;
       const view = this._scrubberView || { start: 0, end: 1 };
       const span = Math.max(1e-6, view.end - view.start);
       const handleX = ((progress - view.start) / span) * railW;
       bubble.style.visibility = '';
-      const bW = bubble.offsetWidth || Math.max(84, Math.round(this._estimateLocalTextWidth(bubbleText.textContent, 12, 0) + 20));
-      const maxLeft = Math.max(0, railW - bW);
-      const leftPx = Math.max(0, Math.min(maxLeft, handleX - bW * 0.5));
-      bubble.style.left = '0px';
-      bubble.style.transform = `translateX(${leftPx.toFixed(1)}px)`;
-      const arrowX = Math.max(8, Math.min(bW - 8, handleX - leftPx));
-      bubble.style.setProperty('--arrow-left', `${arrowX.toFixed(1)}px`);
+      bubble.style.setProperty('--rail', `${railW.toFixed(1)}px`);
+      bubble.style.setProperty('--at', `${handleX.toFixed(1)}px`);
+    }
+
+    // Thumb, date and year box only.
+    _previewScrub(year) {
+      const seen = [this.year, this.dynastyIdx];
+      this.year = year;
+      this.dynastyIdx = this._findDynastyIndex(year);
+      try {
+        this._syncScrubberUi();
+      } finally {
+        [this.year, this.dynastyIdx] = seen;
+      }
+    }
+
+    // During a drag the unseen chronicle and region lines not yet worked out wait for a pause.
+    _scheduleScrubSettle() {
+      clearTimeout(this._scrubSettleTimer);
+      this._scrubSettleTimer = setTimeout(() => {
+        if (this.isScrubbing && performance.now() - (this._scrubMovedAt || 0) < 280) this._scheduleScrubSettle();
+        else this._settleScrub();
+      }, 300);
+    }
+
+    _settleScrub() {
+      clearTimeout(this._scrubSettleTimer);
+      const cur = this.dynasties[this.dynastyIdx];
+      if (this._chronicleLate) {
+        this._chronicleLate = false;
+        this._renderChroniclePane(cur);
+      }
+      if (this._regionsLate) {
+        this._regionsLate = false;
+        if (this._deferredPrefectureSnap && this._deferredPrefectureSnap === this.lastRenderedSnap &&
+            this._materializeDeferredPrefectures()) {
+          this._rescaleSvgTypography();
+        }
+      }
+    }
+
+    _chronicleUnseen() {
+      if (this.paneCollapsed) return true;
+      if (this._isMobileViewport() && !this.mobileChronicleOpen) return true;
+      const body = this._id('workspace-body');
+      return Boolean(body && body.classList && body.classList.contains('people-mode'));
     }
 
     _syncScrubberUi() {
@@ -7801,7 +8062,12 @@
           }
           const prevSnap = this.lastRenderedSnap;
           this._renderDynasty(cur, prevSnap);
-          this._renderChroniclePane(cur);
+          if (this.isScrubbing && !this.activePolity && this._chronicleUnseen()) {
+            this._chronicleLate = true;
+          } else {
+            this._chronicleLate = false;
+            this._renderChroniclePane(cur);
+          }
         } else {
           if (nextSnapKey !== this.activeSnapKey) {
             const prevSnap = this.lastRenderedSnap;
@@ -7831,9 +8097,10 @@
           if (this._settlementMask(cur, y) !== this.activeSettlementMask) {
             this._renderSettlements(cur);
           }
-          this._highlightCurrentMilestone(cur);
+          if (!this._chronicleLate) this._highlightCurrentMilestone(cur);
           this._updateMilestoneStates(cur);
         }
+        if (this._chronicleLate || this._regionsLate) this._scheduleScrubSettle();
         if (this._hydroMask(y) !== this.activeHydroMask) {
           this._buildTerrainRivers();
         }
@@ -8380,10 +8647,69 @@
       this._pendingHoverEvent = null;
     }
 
+    // Panning redraws nothing: the painted sheet is slid, and drawn afresh when it comes to
+    // rest. Zooming does the same on a touch screen, or once a redraw has proved slow; the
+    // labels then swell with the sheet until it settles.
+    _glideStage(rect) {
+      const base = this._baseViewBoxCam;
+      const wrap = this._stageWrap;
+      if (!base || !wrap || !wrap.style || !wrap.classList || !rect || !rect.width || this._typoDirty) return false;
+      const cam = this.camera;
+      const from = Math.min(rect.width / base.w, rect.height / base.h);
+      const to = Math.min(rect.width / cam.w, rect.height / cam.h);
+      let k = to / from;
+      if (Math.abs(k - 1) < 1e-4) k = 1;
+      if (k !== 1) {
+        if (!this._zoomGlides()) return false;
+        // Past this the sheet looks soft, or its edges come into view.
+        const stale = k > 2.2 || k < 0.62;
+        if (stale && performance.now() - (this._stageDrawnAt || 0) > 260) return false;
+      }
+      const dpr = window.devicePixelRatio || 1;
+      const snap = (v) => (k === 1 ? Math.round(v * dpr) / dpr : v);
+      const x = rect.width * 0.5 * (1 - k) + (base.x + base.w * 0.5 - cam.x - cam.w * 0.5) * to;
+      const y = rect.height * 0.5 * (1 - k) + (base.y + base.h * 0.5 - cam.y - cam.h * 0.5) * to;
+      wrap.classList.add('is-gliding');
+      wrap.style.transform = `translate(${snap(x).toFixed(2)}px,${snap(y).toFixed(2)}px) scale(${k.toFixed(5)})`;
+      return true;
+    }
+
+    _zoomGlides() {
+      if (this._redrawSlow === undefined) {
+        this._redrawSlow = Boolean(
+          typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+        );
+      }
+      return this._redrawSlow;
+    }
+
+    // Time three frames of a drawn zoom. Under about 40 a second, glide from then on.
+    _timeRedraw() {
+      if (this._redrawSlow || this._timingRedraw || typeof requestAnimationFrame !== 'function') return;
+      this._timingRedraw = true;
+      let first = 0;
+      let left = 3;
+      const tick = (now) => {
+        if (!first) first = now;
+        else if (--left === 0) {
+          this._timingRedraw = false;
+          const ms = (now - first) / 3;
+          this._redrawMs = this._redrawMs ? this._redrawMs * 0.5 + ms * 0.5 : ms;
+          this._redrawSeen = (this._redrawSeen || 0) + 1;
+          if (ms > 34 || (this._redrawSeen >= 2 && this._redrawMs > 25)) this._redrawSlow = true;
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
     _commitStageTransform() {
       if (this._stageWrap && this._stageWrap.style && this._stageWrap.style.transform) {
         this._stageWrap.style.transform = '';
+        if (this._stageWrap.classList) this._stageWrap.classList.remove('is-gliding');
       }
+      this._stageDrawnAt = typeof performance === 'undefined' ? 0 : performance.now();
       if (this.svg && typeof this.svg.setAttribute === 'function') {
         const vb = `${this.camera.x.toFixed(1)} ${this.camera.y.toFixed(1)} ${this.camera.w.toFixed(1)} ${this.camera.h.toFixed(1)}`;
         if (vb !== this._lastCameraViewBox) {
@@ -8429,6 +8755,16 @@
       this._updateScaleBar(rect);
       if (this.activeMilestone) this._positionMilestoneBalloon(rect);
       this._scheduleTerrainTiles();
+      this._scheduleOutlines();
+    }
+
+    // The full outlines go in a beat after the map has come to rest.
+    _scheduleOutlines() {
+      clearTimeout(this._outlineTimer);
+      this._outlineTimer = setTimeout(() => {
+        if (this.dragState || this.pinchState || this.flyRaf || this._camRaf !== null) return;
+        this._syncOutlines();
+      }, 90);
     }
 
     _applyCamera(forceTypography = false) {
@@ -8449,6 +8785,8 @@
       const zoomChanged =
         this._lastTypographyWidth !== undefined &&
         Math.abs(this.camera.w - this._lastTypographyWidth) > 0.05;
+      const gliding = Boolean(this._stageWrap && this._stageWrap.style && this._stageWrap.style.transform);
+      let glides = false;
       if (forceTypography) {
         clearTimeout(this._cameraSettleTimer);
         this._cameraSettleTimer = null;
@@ -8456,27 +8794,31 @@
         if (this.viewportFrame && this.viewportFrame.classList) {
           this.viewportFrame.classList.remove('is-camera-moving');
         }
-      } else if (this._lastCameraViewBox !== null && viewBox !== this._lastCameraViewBox) {
+      } else if (this._lastCameraViewBox !== null && (gliding || viewBox !== this._lastCameraViewBox)) {
         this._cameraViewportRect = rect;
         this.hoverTip.classList.add('is-hidden');
         this._clearHoveredPrefecture();
-        this.svg.classList.add('is-camera-moving');
+        glides = this._glideStage(rect);
+        if (!glides) {
+          this.svg.classList.add('is-camera-moving');
+          if (zoomChanged) this._timeRedraw();
+        }
         if (this.viewportFrame && this.viewportFrame.classList) {
           this.viewportFrame.classList.add('is-camera-moving');
         }
         if (!this.flyRaf) {
           clearTimeout(this._cameraSettleTimer);
-          this._cameraSettleTimer = setTimeout(() => this._finishCameraMotion(), 120);
+          this._cameraSettleTimer = setTimeout(() => this._finishCameraMotion(), glides ? 170 : 120);
         }
       }
-      this._commitStageTransform();
+      if (!glides) this._commitStageTransform();
       // Keep typography scale(invScale) synchronized on every zoom frame via the
       // _zoomScaleNodes fast-path so font sizes scale smoothly without stepping.
       const needsTypography =
         forceTypography ||
         this._typoDirty ||
         this._lastTypographyWidth === undefined ||
-        zoomChanged;
+        (zoomChanged && !glides);
       if (needsTypography) {
         const zoomOnly = !this._typoDirty && this._lastTypographyWidth !== undefined;
         this._rescaleSvgTypography({ zoomOnly });
@@ -8484,7 +8826,10 @@
       this._updateScaleBar(rect);
       this._syncResetCameraUi();
       if (this.activeMilestone) this._positionMilestoneBalloon(rect);
-      if (forceTypography) this._scheduleTerrainTiles();
+      if (forceTypography) {
+        this._scheduleTerrainTiles();
+        this._scheduleOutlines();
+      }
     }
 
     _syncResetCameraUi() {
@@ -12165,6 +12510,14 @@
         this._openGenealogy(lng, lat);
       });
 
+      const handled = () => {
+        document.documentElement.classList.add('is-handled');
+        for (const type of ['pointerdown', 'wheel', 'keydown']) window.removeEventListener(type, handled, true);
+      };
+      for (const type of ['pointerdown', 'wheel', 'keydown']) {
+        window.addEventListener(type, handled, { capture: true, passive: true });
+      }
+
       // Hover tooltips (Desktop pointermove — coalesced to once per animation frame)
       const frame = this._id('viewport-frame');
       frame.addEventListener('pointermove', (e) => {
@@ -12243,6 +12596,16 @@
           }
         });
         this._cameraResizeObserver.observe(this.svg);
+        const rail = this._id('scrubber-viewport');
+        if (rail) {
+          this._railResizeObserver = new ResizeObserver((entries) => {
+            const width = entries[entries.length - 1].contentRect.width;
+            if (!width || Math.abs(width - (this._scrubberRailWidth || 0)) < 0.5) return;
+            this._scrubberRailWidth = width;
+            this._positionScrubberBubble(this._yearToProgress(this.year));
+          });
+          this._railResizeObserver.observe(rail);
+        }
       }
     }
 

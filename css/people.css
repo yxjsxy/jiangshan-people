@@ -75,7 +75,7 @@
 #people-pane [data-lookup-group] {background:transparent;border:0;border-radius:3px;text-align:left;padding:6px 0;color:#883325}
 #people-pane [data-lookup-group]:is(:hover,:focus-visible) {background:#ecdfca}
 @media (pointer:coarse) {#people-pane [data-lookup-group] {min-height:44px}}
-.people-results, .person-article {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-color:#a69680 #f3eee4;scrollbar-width:thin}
+.people-results, .person-article {background:var(--bg-parchment);min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-color:#a69680 #f3eee4;scrollbar-width:thin}
 #people-pane button.person-entry {
   display:flex;align-items:center;gap:13px;text-align:left;width:100%;
   padding:13px 16px 13px 18px;background:transparent;border:0;border-bottom:1px solid #d8cebd;border-radius:0
@@ -139,7 +139,7 @@
 }
 @media(max-width:900px) {
   #workspace-body.people-mode {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,42%) minmax(0,1fr)}
-  #workspace-body.people-mode:has(.person-article) {grid-template-rows:minmax(0,29%) minmax(0,1fr)}
+  #workspace-body.people-mode.has-article {grid-template-rows:minmax(0,29%) minmax(0,1fr)}
   #workspace-body.people-mode #viewport-frame {grid-row:1;min-height:0}
   #workspace-body.people-mode #people-pane {grid-row:2;position:relative;border-top:1px solid #bcb1a1}
   .people-heading {gap:4px;padding:5px 10px 5px 14px}
@@ -164,7 +164,7 @@
   #people-pane .icon-only {min-width:32px}
 }
 @media(max-height:490px) and (min-width:580px) {
-  #workspace-body.people-mode, #workspace-body.people-mode:has(.person-article) {
+  #workspace-body.people-mode, #workspace-body.people-mode.has-article {
     grid-template-columns:minmax(0,1fr) minmax(300px,43%);grid-template-rows:minmax(0,1fr)
   }
   #workspace-body.people-mode #people-pane {grid-column:2;grid-row:1}
@@ -230,13 +230,13 @@
 #people-pane [data-search-everywhere]:hover {background:#ebdfcf}
 /* Leave room for southern sites behind the legend on short phone maps. */
 @media (max-width:900px) and (max-height:810px) {
-  #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) {
+  #workspace-body.people-mode.has-article #map-key:has(.site-key):not(.is-mobile-expanded) {
     padding:0;
   }
-  #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) .key-phase-badge {
+  #workspace-body.people-mode.has-article #map-key:has(.site-key):not(.is-mobile-expanded) .key-phase-badge {
     display:none;
   }
-  #workspace-body.people-mode:has(.person-article) #map-key:has(.site-key):not(.is-mobile-expanded) .key-mobile-toggle {
+  #workspace-body.people-mode.has-article #map-key:has(.site-key):not(.is-mobile-expanded) .key-mobile-toggle {
     min-height:32px;
     padding-inline:10px;
   }
@@ -262,7 +262,7 @@
   background:var(--bg-parchment);margin:0 -20px;flex:none;flex-wrap:wrap;row-gap:4px}
 #chronicle-pane .reader-views h2::after {bottom:-3px}
 #chronicle-pane .chronicle-heading .people-count {margin-left:auto;margin-right:0}
-#chronicle-pane:has(.chronicle-heading) {padding-top:0;overscroll-behavior:contain;scrollbar-width:thin;
+#chronicle-pane.has-reader {padding-top:0;overscroll-behavior:contain;scrollbar-width:thin;
   scrollbar-color:#a69680 var(--bg-parchment);scroll-padding-top:94px}
 #chronicle-pane .reader-views h2:focus:not(:focus-visible),
 #people-pane .reader-views h2:focus:not(:focus-visible) {outline:none}
@@ -282,14 +282,14 @@
 .peer-links button {font:inherit;color:#8b3222;cursor:pointer;min-height:30px;padding:0;border:0;background:none}
 .peer-links button:hover {text-decoration:underline;text-underline-offset:3px}
 #milestone-list .ev-yr[role=button] {align-self:start}
-#workspace-body:has(.chronicle-heading):not(.people-mode) #chronicle-pane > * {flex-shrink:0}
-#workspace-body:has(.chronicle-heading):not(.people-mode) #chronicle-pane .dynasty-banner {position:static}
+#workspace-body.has-reader:not(.people-mode) #chronicle-pane > * {flex-shrink:0}
+#workspace-body.has-reader:not(.people-mode) #chronicle-pane .dynasty-banner {position:static}
 @media(min-width:901px) {
-  #workspace-body:has(.chronicle-heading):not(.is-pane-collapsed) {grid-template-columns:minmax(0,1fr) clamp(350px,31vw,480px)}
+  #workspace-body.has-reader:not(.is-pane-collapsed) {grid-template-columns:minmax(0,1fr) clamp(350px,31vw,480px)}
 }
 @media(max-width:900px) {
   #workspace-body:not(.is-mobile-chronicle-open) :is(.chronicle-heading,#chronicle-year) {display:none}
-  #workspace-body.is-mobile-chronicle-open:has(.chronicle-heading) {grid-template-rows:minmax(0,42%) minmax(0,1fr)}
+  #workspace-body.is-mobile-chronicle-open.has-reader {grid-template-rows:minmax(0,42%) minmax(0,1fr)}
   #chronicle-pane .chronicle-heading {margin:0 -14px;padding:4px 14px 2px}
   #chronicle-pane .peer-links {column-gap:10px}
   .reader-views h2::after {bottom:-6px}
@@ -343,7 +343,7 @@
 .person-article .life-title {font:600 23px/1.55 var(--serif-stack);margin:18px 0 0;text-wrap:wrap}
 .person-article .life-title span {display:inline-block;max-width:100%;text-wrap:balance}
 .person-article .life-intro {font:16px/1.88 var(--serif-stack);margin:9px 0 16px}
-.person-article:has(.life-story) .reading-moment {font:13px/1.7 var(--serif-stack);margin:12px 0}
+.person-article.has-life .reading-moment {font:13px/1.7 var(--serif-stack);margin:12px 0}
 .reading-moment:empty {display:none}
 #people-pane .reading-moment button.moment-link {
   font:inherit;text-align:start;color:#793524;background:none;border:0;
@@ -381,15 +381,15 @@
 #people-pane #person-route {font-size:14px;color:#843c2a;margin-bottom:12px}
 #people-pane .reading-nav {column-gap:12px}
 #people-pane .reading-nav button {font-size:13px;min-height:36px}
-#people-pane .person-article:has(.life-story) {scroll-padding-top:39px}
-#people-pane .person-main:has(.life-story)>.reading-nav,
+#people-pane .person-article.has-life {scroll-padding-top:39px}
+#people-pane .person-main.has-life>.reading-nav,
 #people-pane .person-main>.life-bar {position:sticky;top:0;z-index:3}
-#people-pane .person-article:has(.life-story) .reading-nav {
+#people-pane .person-article.has-life .reading-nav {
   background:var(--bg-parchment);
   display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;column-gap:0;
   margin-inline:-6px;padding:0 2px;
 }
-#people-pane .person-article:has(.life-story) .reading-nav button {
+#people-pane .person-article.has-life .reading-nav button {
   flex:1 0 auto;max-width:64px;text-align:center;white-space:nowrap;
   border-radius:0;padding-inline:2px;
 }
@@ -419,7 +419,7 @@
 #people-pane #life-outline button.outline-poem {font-weight:400;font-size:14px;padding-left:22px;color:#813828}
 #people-pane #life-outline button:is(:hover,:focus-visible,[aria-current]) {background:#eadecc;outline-offset:-2px}
 #people-pane #life-outline button[aria-current] {box-shadow:inset 2px 0 #923a2c}
-#people-pane .person-article:has(.life-story) :is(.life-story,.life-work,#life-impact,#life-voices,#reading-supplement,.person-reigns,#reading-connections,#reading-atlas,#reading-sources) {scroll-margin-top:12px}
+#people-pane .person-article.has-life :is(.life-story,.life-work,#life-impact,#life-voices,#reading-supplement,.person-reigns,#reading-connections,#reading-atlas,#reading-sources) {scroll-margin-top:12px}
 @media(max-width:600px){
   .person-article .life-title {font-size:21px;margin-top:11px}
   .life-chapter-head h4 {font-size:19px}
@@ -429,7 +429,7 @@
 
 /* A ruler with writings can have nine section labels plus the outline. */
 @media(max-width:360px){
-  #people-pane .person-article:has(.life-story) .reading-nav {margin-inline:-8px;padding-inline:0}
+  #people-pane .person-article.has-life .reading-nav {margin-inline:-8px;padding-inline:0}
 }
 
 /* Reviewed reading itineraries use the same space as the atlas citations. */
@@ -612,7 +612,7 @@
   font:inherit; font-weight:600; text-decoration:underline; text-underline-offset:3px;
 }
 .person-ev-copy .map-citation:focus-visible {outline:2px solid currentColor}
-#people-pane .person-article:has(.life-story) .atlas-reading li[id^="atlas-event-"] {scroll-margin-top:62px}
+#people-pane .person-article.has-life .atlas-reading li[id^="atlas-event-"] {scroll-margin-top:62px}
 #people-pane .atlas-passages small {display:block; color:#695845; overflow-wrap:anywhere}
 
 
@@ -730,7 +730,14 @@
   border-top:2px solid #963421;padding:1.3em 1.5em;
   font:16px/1.85 var(--serif-stack);
 }
-#people-wait {overflow:auto}
+#people-wait {overflow:hidden auto;flex:1;min-height:0}
+#people-wait > .people-note {margin:0;padding:14px 18px 0}
+/* Where the names will stand. */
+.people-lines {padding:4px 18px}
+.people-lines i {display:block;height:13px;margin:0 0 11px;border-radius:3px;background:#e7dece}
+.people-lines i:nth-child(3n+1) {width:34%;height:17px;margin-top:21px;background:#ded3c0}
+.people-lines i:nth-child(3n+2) {width:88%}
+.people-lines i:nth-child(3n) {width:61%}
 #people-wait #opening-text {
   position:static;transform:none;width:100%;max-height:none;
   box-shadow:none;background:transparent;border:0;padding:18px;
@@ -848,8 +855,8 @@
 #people-pane .reading-wide-toggle:hover {background:#e9e0cf}
 .reading-wide-toggle svg {width:16px;height:16px}
 @media (min-width:901px) {
-  #workspace-body.people-mode:has(.person-article):not(.is-pane-collapsed) {grid-template-columns:minmax(0,1fr) clamp(390px,40vw,640px)}
-  #workspace-body.people-mode.reading-wide:has(.person-article) #people-pane {grid-column:1/-1;grid-row:1;z-index:12;position:relative}
+  #workspace-body.people-mode.has-article:not(.is-pane-collapsed) {grid-template-columns:minmax(0,1fr) clamp(390px,40vw,640px)}
+  #workspace-body.people-mode.reading-wide.has-article #people-pane {grid-column:1/-1;grid-row:1;z-index:12;position:relative}
   .reading-wide .person-article {padding-inline:max(28px,calc((100% - 1090px)/2))}
   .reading-wide .person-article.has-side {display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:0 56px;align-items:start}
   .reading-wide .has-side .person-main {max-width:720px;min-width:0}
@@ -857,7 +864,7 @@
   .reading-wide .person-article figure.person-image img {width:128px;height:152px}
 }
 @media (max-width:900px) {
-  #workspace-body.people-mode.reading-wide:has(.person-article) #people-pane {grid-row:1/-1;grid-column:1;z-index:12;position:relative;border-top:0}
+  #workspace-body.people-mode.reading-wide.has-article #people-pane {grid-row:1/-1;grid-column:1;z-index:12;position:relative;border-top:0}
   .person-article .person-lead {font-size:16px}
   #people-pane .reading-wide-toggle {font-size:14px}
   .era-bar summary {padding:9px 12px 9px 14px}
@@ -869,7 +876,7 @@
 @media (max-width:374px) {.reading-wide-toggle span {display:none}}
 @media (prefers-reduced-motion:no-preference) {.era-bar summary::after {transition:transform .16s}}
 @media (max-height:490px) and (min-width:580px) {
-  #workspace-body.people-mode.reading-wide:has(.person-article) #people-pane {grid-column:1/-1;grid-row:1}
+  #workspace-body.people-mode.reading-wide.has-article #people-pane {grid-column:1/-1;grid-row:1}
 }
 
 /* The year in the list: the event, its people, then everyone else. */
