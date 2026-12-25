@@ -81,8 +81,8 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(info['dated_chapters'], sum(
             chapter['year'] is not None for life in lives for chapter in life['chapters']))
         self.assertEqual(info['chronicle_pick_years'], len(self.data['chronicle_picks']))
-        self.assertGreaterEqual(info['appraisals'], 1956)
-        self.assertGreaterEqual(info['appraisal_passages'], 1931)
+        self.assertGreaterEqual(info['appraisals'], 2239)
+        self.assertGreaterEqual(info['appraisal_passages'], 2214)
         self.assertEqual(info['reading_links'], sum(len(p.get('reading_links', [])) for p in people))
         notes = [p['supplement'] for p in people if p.get('supplement')]
         self.assertGreaterEqual(len(notes), 879)
@@ -178,7 +178,7 @@ class PublicationTest(unittest.TestCase):
             self.assertLessEqual(len(v['passage']), 240)
 
     def test_second_voices_differ_and_carry_their_source(self):
-        """旧有人物补写的第二条评价：另一位评者，自带原文，不与页内已有引文重复。"""
+        """补写的第二条评价：另一位评者，自带原文，不与页内已有引文重复。"""
         from scripts.enrich_people import simplified
         plain = simplified()
         count = 0
@@ -198,7 +198,7 @@ class PublicationTest(unittest.TestCase):
                     for o in others:
                         if o.get('passage'):
                             self.assertNotIn(plain(v['passage']), plain(o['passage']))
-        self.assertGreaterEqual(count, 372)
+        self.assertGreaterEqual(count, 655)
 
     def test_pages_carry_no_drafting_tool_names(self):
         """页面、图注与数据里不出现写作或绘图工具的名字。"""
