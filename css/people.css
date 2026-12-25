@@ -887,6 +887,9 @@
 #landscape-change .land-lake-new {fill:#2f7f9d;fill-opacity:.5;stroke:#1f6c8a;stroke-width:calc(1.4px*var(--u))}
 #landscape-change .land-old {stroke:#9a5a1f;stroke-width:calc(3.2px*var(--u));stroke-dasharray:calc(7px*var(--u)) calc(6px*var(--u));stroke-linejoin:round;opacity:.9}
 #landscape-change .land-new {stroke:#0f6b98;stroke-width:calc(4.2px*var(--u));stroke-linecap:round;stroke-linejoin:round}
+#landscape-change .land-place {fill:#8c3426;stroke:#f7f1e3;stroke-width:1.6px}
+#landscape-change .land-shock {fill:#8c342618;stroke:#8c3426;stroke-width:1.3px;stroke-opacity:.6}
+#landscape-change text.is-water {fill:#0b5276}
 #landscape-change text {font:600 13px var(--serif-stack);fill:#7c4413;stroke:#f7f1e3;stroke-width:3.4px;paint-order:stroke;stroke-linejoin:round}
 @media (prefers-reduced-motion:no-preference) {
   #landscape-change .land-new {stroke-dasharray:1 1;animation:land-flow 2.8s .7s ease-in-out both}

@@ -336,7 +336,15 @@ class Editor:
     def landscape(self):
         """河道、湖泊与海岸改变的年份，说明各附出处。"""
         items = []
-        for _, year, title, text, refs in rows('landscape.txt'):
+        for kind, year, *f in rows('landscape.txt'):
+            if kind == 'M':
+                # 底图没有的水道与地点：坐标成对，或指向图上已有的运河与湖。
+                assert items[-1]['year'] == int(year) and f[0] in ('canal', 'old', 'route', 'place', 'quake', 'lake'), f
+                at = [[float(n) for n in pair.split(',')] for pair in f[2].split()] if ',' in f[2] else None
+                mark = {'kind': f[0]} | ({'label': f[1]} if f[1] else {}) | ({'at': at} if at else {'key': f[2]})
+                items[-1].setdefault('marks', []).append(mark)
+                continue
+            title, text, refs = f
             entries = [self.passages[ref] for ref in refs.split(';')]
             items.append({'year': int(year), 'title': title, 'text': text, 'sources': [
                 {k: e[k] for k in ('title', 'url', 'locator')} for e in entries]})

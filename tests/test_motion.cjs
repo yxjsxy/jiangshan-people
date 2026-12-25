@@ -47,10 +47,15 @@ const {changes}=new Function(module_(text('js/people_landscape.js'))+';return {c
 assert.deepEqual(eras.landscape,data.landscape);
 assert.deepEqual(guide.eras.landscape,data.landscape.map(l=>[l.year,l.title.length+l.text.length]));
 assert.deepEqual(guide.eras.turns,data.eras.flatMap(e=>e.turns.map(t=>t.year)));
-assert.ok(data.landscape.length>=9);
+assert.ok(data.landscape.length>=22);
+const corridors=new Function('window',text('js/map_data.js')+';return window.CORRIDOR_DATA')({});
 for (const note of data.landscape) {
   const diff=changes(page.HYDRO_DATA,note.year);
-  assert.ok(diff.any && (diff.points.length || note.year===1128),'Nothing moves in '+note.year);
+  assert.ok(note.marks || diff.any && (diff.points.length || note.year===1128),'Nothing moves in '+note.year);
+  for (const m of note.marks || []) {
+    if (m.at) assert.ok(m.at.length>=(m.kind==='canal' ? 2 : 1) && m.at.every(([x,y])=>x>73 && x<136 && y>18 && y<54),note.title);
+    else assert.ok(m.kind==='lake' ? page.HYDRO_DATA.lakes.some(l=>l.name===m.key) : corridors.some(c=>c.key===m.key),note.title+m.key);
+  }
   assert.ok(note.text.length>40 && note.text.length<125,note.title);
   assert.ok(note.sources.length && note.sources.every(s=>s.url.startsWith('https://') && s.locator),note.title);
 }

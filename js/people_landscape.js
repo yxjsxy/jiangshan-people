@@ -2,7 +2,8 @@
 /* Rivers, lakes and coasts that moved. In the year of a change the former course stays
  * on the map as a dashed line, the new one is drawn over it, and one card says what
  * happened. The lines are the atlas's own (appear / vanish in china_geo_data.js);
- * the words and their sources come from data/people/history/landscape.txt. */
+ * the words and their sources come from data/people/history/landscape.txt. Canals, breaches
+ * and drowned towns that the base map does not draw are sketched from the same file. */
 // In 1128 the river opens a way to the south. The coast it will build belongs in the view.
 const FRAMES = {1128:[[113.6,32],[122.4,39.4]], 1823:[[119.2,22.4],[121.3,24]]};
 // The atlas also adjusts minor rivers in these years. The story is about the Yellow River
@@ -37,7 +38,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
   app._autoplayStopList = null;
   const order = years.map(([y]) => y);
   const frame = document.querySelector('#viewport-frame');
-  let shown = null, node = null, card = null, release = null, closeUp = null, ticket = 0;
+  let shown = null, node = null, card = null, release = null, closeUp = null, ticket = 0, signs = [], scale = () => {};
 
   const path = pts => pts.map((pt,i) => {
     const [x,y] = app.projector.toScreen(pt[0],pt[1]);
@@ -64,29 +65,54 @@ export function installLandscape(app, library, {esc, formatYear}) {
     closeUp = null;
     if (near && ['x','y','w'].every(k => Math.abs(cam[k]-near[k]) < 3)) app._followTerritory({force:true});
   }
-  // Former names stay readable at any zoom.
-  function names(items) {
+  // Names and marks keep their size at any zoom.
+  function sign(coord, parts) {
+    const g = document.createElementNS(NS,'g');
+    for (const [tag,attributes,text] of parts) {
+      const el = document.createElementNS(NS,tag);
+      for (const [name,value] of Object.entries(attributes)) el.setAttribute(name,value);
+      if (text) el.textContent = text;
+      g.append(el);
+    }
+    node.append(g);
+    signs.push([g,...app.projector.toScreen(coord[0],coord[1])]);
+  }
+  function watchScale() {
     const svg = node.ownerSVGElement;
-    const texts = items.filter(l => l.coord && l.zh).map(l => {
-      const el = document.createElementNS(NS,'text');
-      el.textContent = '旧 '+l.zh.replace(/[（(].*$/u,'');
-      el.setAttribute('text-anchor','middle');
-      const [x,y] = app.projector.toScreen(l.coord[0],l.coord[1]);
-      node.append(el);
-      return [el,x,y];
-    });
-    const scale = () => {
+    scale = () => {
       const view = svg.viewBox.baseVal;
       if (!svg.clientWidth || !svg.clientHeight) return;
       const unit = Math.max(view.width/svg.clientWidth, view.height/svg.clientHeight);
       node.style.setProperty('--u',unit);
-      for (const [el,x,y] of texts) el.setAttribute('transform',`translate(${x} ${y}) scale(${unit})`);
+      for (const [el,x,y] of signs) el.setAttribute('transform',`translate(${x} ${y}) scale(${unit})`);
     };
-    scale();
     const watch = new MutationObserver(scale), size = new ResizeObserver(scale);
     watch.observe(svg,{attributes:true,attributeFilter:['viewBox']});
     size.observe(svg);
-    release = () => { watch.disconnect(); size.disconnect(); };
+    release = () => { watch.disconnect(); size.disconnect(); signs = []; scale = () => {}; };
+  }
+  // What the base map lacks. Returns the points that belong in the view.
+  function sketch(marks) {
+    const seen = [];
+    const lines = m => m.at ? [m.at] : (app.corridors || []).find(c => c.key === m.key)?.segments || [];
+    for (const m of marks.filter(m => m.kind === 'old')) for (const line of lines(m)) { add(path(line),'land-old'); seen.push(...line); }
+    for (const m of marks) {
+      if (m.kind === 'canal' || m.kind === 'route') for (const line of lines(m)) { add(path(line),'land-new'); seen.push(...line); }
+      if (m.kind === 'lake') for (const l of (app.hydroData.lakes || []).filter(l => l.name === m.key)) {
+        add((l.rings || []).map(r => path(r)+'Z').join(''),'land-lake-new');
+        seen.push(...(l.rings || []).flat());
+      }
+    }
+    for (const m of marks) {
+      if (m.kind === 'canal' && m.label) sign(m.at[Math.floor(m.at.length/2)],[['text',{y:-11,'text-anchor':'middle',class:'is-water'},m.label]]);
+      if (m.kind === 'place' || m.kind === 'quake') {
+        const rings = m.kind === 'quake' ? [34,21].map(r => ['circle',{r,class:'land-shock'}]) : [];
+        sign(m.at[0],[...rings,['circle',{r:4.5,class:'land-place'}],['text',{y:-10,'text-anchor':'middle'},m.label]]);
+        seen.push(m.at[0]);
+      }
+    }
+    scale();
+    return seen;
   }
   function draw(diff) {
     const rig = document.getElementById('camera-rig');
@@ -99,7 +125,9 @@ export function installLandscape(app, library, {esc, formatYear}) {
     for (const r of diff.old.rivers) add((r.lines || []).map(path).join(''),'land-old');
     for (const r of diff.now.rivers) for (const line of r.lines || []) add(path(line),'land-new');
     for (const l of diff.now.lakes) add((l.rings || []).map(r => path(r)+'Z').join(''),'land-lake-new');
-    names(diff.old.labels);
+    watchScale();
+    for (const l of diff.old.labels) if (l.coord && l.zh) sign(l.coord,[['text',{'text-anchor':'middle'},'旧 '+l.zh.replace(/[（(].*$/u,'')]]);
+    scale();
   }
   // Fit what moved, with the upper left corner of the map left to the card.
   function zoom(points, year) {
@@ -115,17 +143,15 @@ export function installLandscape(app, library, {esc, formatYear}) {
     closeUp = {x:(box[0]+box[2]-w)/2, y:(box[1]+box[3])/2-h*(phone ? .6 : .54), w, h};
     app._animateCameraTo(closeUp,{duration:1300});
   }
-  function legend(diff) {
-    const items = [];
-    if (diff.old.rivers.length) items.push('<i class="key-old"></i>旧河道');
-    if (diff.now.rivers.length) items.push('<i class="key-new"></i>新河道');
+  function legend(diff, marks=[]) {
+    const items = [], has = (...kinds) => marks.some(m => kinds.includes(m.kind));
+    if (diff.old.rivers.length || has('old')) items.push('<i class="key-old"></i>'+(has('old') ? '旧运河' : '旧河道'));
+    if (diff.now.rivers.length || has('canal','route')) items.push('<i class="key-new"></i>'+(has('route') ? '运河' : has('canal') ? '新水道' : '新河道'));
     if (diff.old.lakes.length) items.push('<i class="key-lake"></i>消失的湖泽');
     if (diff.old.sea.length) items.push('<i class="key-sea"></i>从前的海');
     return items.map(t => `<span>${t}</span>`).join('');
   }
-  function write(year, diff) {
-    const note = library.landscape.find(l => l.year === year);
-    if (!note || shown !== year) return;
+  function write(year, diff, note) {
     const i = order.indexOf(year);
     const step = (to,label) => to === undefined ? '' :
       `<button type="button" data-land="${to}" title="${label}">${label} · ${esc(formatYear(to))}</button>`;
@@ -134,7 +160,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
     card.setAttribute('aria-label','山河变迁');
     // A phone shows the heading over the map and the story in the list below it.
     card.innerHTML = `<details${app._isMobileViewport() ? '' : ' open'}><summary class="land-title"><span>${esc(formatYear(year))}</span>${esc(note.title)}</summary>
-      <p>${esc(note.text)}</p></details><p class="land-key">${legend(diff)}
+      <p>${esc(note.text)}</p></details><p class="land-key">${legend(diff,note.marks)}
       ${note.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="检索「${esc(s.locator)}」">${esc(s.title)}</a>`).join('')}</p>
       <p class="land-steps">${step(order[i-1],'上一次变迁')}${step(order[i+1],'下一次变迁')}</p>
       <button type="button" class="land-close" aria-label="收起山河变迁">×</button>`;
@@ -157,9 +183,16 @@ export function installLandscape(app, library, {esc, formatYear}) {
     const diff = changes(app.hydroData,year);
     shown = year;
     draw(diff);
-    if (focus || (app.playing ? app._playFollow : app._atHomeCamera())) zoom(diff.points,year);
+    const near = focus || (app.playing ? app._playFollow : app._atHomeCamera());
+    if (near) zoom(diff.points,year);
     const mine = ticket;
-    library.eras().then(() => { if (mine === ticket) write(year,diff); }, () => {});
+    library.eras().then(() => {
+      const note = mine === ticket && library.landscape.find(l => l.year === year);
+      if (!note) return;
+      const seen = sketch(note.marks || []);
+      if (near && seen.length) zoom(diff.points.concat(seen),year);
+      write(year,diff,note);
+    }, () => {});
   }
   function visit(year) {
     app.stopAutoplay();
@@ -171,7 +204,7 @@ export function installLandscape(app, library, {esc, formatYear}) {
   if (menu) {
     const row = document.createElement('div');
     row.className = 'layers-pop-section';
-    row.innerHTML = '<button type="button" class="land-menu">山河变迁 <small>黄河改道、湖泽与海岸</small></button>';
+    row.innerHTML = '<button type="button" class="land-menu">山河变迁 <small>改道、运河、湖泽与海岸</small></button>';
     row.firstElementChild.onclick = () => {
       app._closeLayersPopover();
       visit(order.find(y => y >= app.year) ?? order[0]);
