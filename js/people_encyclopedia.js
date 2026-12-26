@@ -289,9 +289,15 @@ function captionHTML({p, moment, reigns, inheritedEra, reading}, era) {
   if (inheritedEra) return who + `<span class="entry-intro in-year">${esc(eraNotice(p))}</span>`;
   return who + (dated ? `<span class="entry-intro in-year"><b>${momentLabel(moment)}</b> ${esc(moment.text)}</span>` : '');
 }
+// The year of an era: 元, 二 … 十九, 二十, 三十一.
+function ordinal(n) {
+  if (n <= 1) return '元';
+  const digits = '零一二三四五六七八九', tens = Math.floor(n/10);
+  return (tens > 1 ? digits[tens] : '') + (tens ? '十' : '') + (n%10 ? digits[n%10] : '');
+}
 function row(data) {
   const {p, reigns, reading, throne} = data;
-  const era = reigns.map(r => (r.estimated?'推定 ':'') + r.era + app._toChineseEraNum(app.year-r.from+r.base) + '年').join('、');
+  const era = reigns.map(r => (r.estimated?'推定 ':'') + r.era + ordinal(app.year-r.from+r.base) + '年').join('、');
   const thumb = p.portrait_available ? `<img src="${esc(p.portrait)}" alt="${esc(portraitAlt(p))}" loading="lazy">` : '';
   return `<button class="person-entry" data-person="${esc(p.id)}"${reading ? ` data-found-${reading.kind==='passage'?'chapter':'work'}="${reading.index+1}" data-found-year="${reading.year || ''}"` : ''}>${thumb}
     <span class="entry-text"><span class="entry-top"><strong>${esc(identity(p))}</strong><small>${esc(era || (!reading && throne?.title) || timespan(p))}</small></span>
@@ -429,6 +435,87 @@ function lookupGroups() {
   return `<details class="lookup-groups"><summary>按组找人 · 建安七子、三苏等 ${timeline.groupTitles.length} 组</summary>
     <nav aria-label="选一组人物">${choices}</nav></details>`;
 }
+function listFoot(rows) {
+  return `<footer class="people-foot">${app.year < -841 ? '按时期收录，不代表同年在世。' : rows.some(r=>r.p.witness_period) ? '含按史事背景归组的人物，点开可查依据。' : '按生卒、纪年或可考活动列出，当年有事的人在前。'}${PUBLIC_MODE?'<a href="PUBLIC_ABOUT.html" target="_blank" rel="noopener">版本与来源</a>':''}</footer>`;
+}
+function listHead() {
+  return `<header class="people-heading">
+    ${readerSwitch(false)}<span class="people-count" role="status"></span>
+    <button class="icon-only" id="people-find" title="跨时期查找人物" aria-label="跨时期查找人物" aria-expanded="${searching}">${icon('search')}</button>
+    ${closeButton}</header>`;
+}
+// The people of the opening year, from the small files started in index.html. They stand on
+// the page while the atlas and the full directory are still on their way, set by the same
+// functions as the list that follows, so that nothing moves when it does.
+let early = null;
+const buttonName = b => b.dataset.person ? `[data-person="${b.dataset.person}"]` : b.id ? '#' + b.id : '.' + b.classList[0];
+// The full list replaces the early one in place: same position, pictures and focus.
+function takeOver(draw) {
+  const top = pane.querySelector('.people-results').scrollTop, active = document.activeElement;
+  const pictures = new Map([...pane.querySelectorAll('.person-entry img')].map(img => [img.getAttribute('src'),img]));
+  const focused = pane.contains(active) && active.matches('button') && buttonName(active);
+  eraOpen = pane.querySelector('.era-bar[open]')?.dataset.era || null;
+  draw();
+  const results = pane.querySelector('.people-results');
+  if (!results) return;
+  for (const img of results.querySelectorAll('.person-entry img')) {
+    const loaded = pictures.get(img.getAttribute('src'));
+    if (loaded) img.replaceWith(loaded);
+  }
+  results.scrollTop = top;
+  if (focused) pane.querySelector(focused)?.focus({preventScroll:true});
+}
+async function firstPage() {
+  const slot = document.querySelector('#people-wait'), pool = window.JiangshanFirstPage;
+  if (!slot || !pool || document.querySelector('#workspace-body').matches('.has-article, :not(.people-mode)')) return;
+  const files = JSON.parse(document.getElementById('reader-files').textContent);
+  const opening = initialParams.has('year') ? Number(initialParams.get('year')) : -1600;
+  const numbers = files.bands.find(([start]) => opening >= start)?.[1] || [];
+  const started = kind => numbers.map(n => {
+    const name = kind + '-' + String(n).padStart(2,'0') + '.json?';
+    return [...pool].find(([url]) => url.includes(name))?.[1].ready;
+  });
+  const names = started('names'), labels = started('labels');
+  if (!numbers.length || [...names,...labels].some(ready => !ready)) return;
+  const pages = await Promise.all(names), captions = await Promise.all(labels);
+  if (library || !slot.isConnected || pages.some((page,i) => page.version !== files.names[numbers[i]])) return;
+  const all = key => pages.flatMap(page => page[key]);
+  // A period that spans two volumes is in both files.
+  const eras = [...new Map(all('eras').map(era => [era[0],era])).values()];
+  const directory = {readerVersion:1, periods:[], searchForms:'  ', people:all('people'),
+    era_registry:all('era_registry'), thrones:all('thrones'), eras:{rows:eras}};
+  const brief = window.buildPeopleTimeline(directory);
+  numbers.forEach((n,i) => brief.attachLabels('labels-'+String(n).padStart(2,'0'),captions[i].items));
+  const told = pages.map(page => page.events[opening]).find(Boolean) || [];
+  const note = pages.map(page => page.notes[opening]).find(Boolean);
+  const kept = [app,library,timeline], host = slot.parentElement;
+  let html, rows;
+  app = {year:opening, dynastyIdx:0, milestoneHeadline:(d,m)=>m.headline,
+    dynasties:[{isSiteMap:opening < -403, milestones:told.map(headline => ({year:opening,headline}))}]};
+  library = {directory, landscape:[]};
+  timeline = brief;
+  try {
+    rows = timeline.at(opening);
+    html = wiki.eraBars(directory,null,opening,null) +
+      (opening < -403 ? `<details class="early-note"><summary>${esc(note)}</summary></details>` : '') +
+      yearRows(rows) + listFoot(rows);
+    if (!rows.length) return;
+  } finally {
+    [app,library,timeline] = kept;
+  }
+  host.innerHTML = listHead() + `<div class="people-results">${html}</div>`;
+  host.querySelector('.people-count').textContent = formatReaderYear(opening) + ' · ' + rows.length + ' 人';
+  early = {ids:rows.map(r => r.p.id), press:null};
+  // What is pressed now happens as soon as it can.
+  for (const part of host.children) part.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    host.querySelector('[aria-busy=true]')?.removeAttribute('aria-busy');
+    button.setAttribute('aria-busy','true');
+    early.press = buttonName(button);
+  });
+  window.dispatchEvent(new Event('jiangshan:names-ready'));
+}
 function results() {
   const local = namesOnly();
   const partial = !!query.trim() && !timeline.searchable;
@@ -446,7 +533,7 @@ function results() {
   const bars = query.trim() ? '' : wiki.eraBars(library.directory,library.eraRows,app.year,eraOpen);
   const people = query.trim() ? rows.map(row).join('') : yearRows(rows);
   container.innerHTML = lookupGroups() + bars + periodNote() + notice + (people || (partial ? '' : `<p class="people-empty">${empty}</p>`)) + more +
-    `<footer class="people-foot">${app.year < -841 ? '按时期收录，不代表同年在世。' : rows.some(r=>r.p.witness_period) ? '含按史事背景归组的人物，点开可查依据。' : '按生卒、纪年或可考活动列出，当年有事的人在前。'}${PUBLIC_MODE?'<a href="PUBLIC_ABOUT.html" target="_blank" rel="noopener">版本与来源</a>':''}</footer>`;
+    listFoot(rows);
   const pending = [...container.querySelectorAll('.entry-intro.waiting')];
   if (!pending.length) return;
   const waiting = new Map(rows.map(r=>[r.p.id,r]));
@@ -485,10 +572,7 @@ function list(restore=false) {
   trail.length = 0;
   app._scheduleUrlSync();
   document.querySelector('#workspace-body').classList.remove('has-article');
-  pane.innerHTML = `<header class="people-heading">
-    ${readerSwitch(false)}<span class="people-count" role="status"></span>
-    <button class="icon-only" id="people-find" title="跨时期查找人物" aria-label="跨时期查找人物" aria-expanded="${searching}">${icon('search')}</button>
-    ${closeButton}</header>
+  pane.innerHTML = `${listHead()}
     ${searching?`<div class="people-lookup"><input type="search" id="people-search" value="${esc(query)}" placeholder="查姓名、年号、诗句或史料关键词" aria-label="跨时期查姓名、别号、群体、年号、作品或史料" autocomplete="off"><button id="end-lookup">取消</button></div>`:''}
     <div class="people-results"></div>`;
   const find = pane.querySelector('#people-find');
@@ -1430,6 +1514,7 @@ const initialParams = new URLSearchParams(location.search);
 // are ready. No need to serialize it behind atlas layout and a poll timer.
 const opening = openLibrary(document.getElementById('people-directory'));
 opening.catch(()=>{});
+firstPage().catch(()=>{});
 async function init() {
   try { job = JSON.parse(sessionStorage.getItem('jiangshan-portrait-job')); } catch {}
   app = window.atlasApp;
@@ -1481,6 +1566,8 @@ async function init() {
     const catalog = library.directory;
     people = catalog.people;
     timeline = library.timeline;
+    // These captions are in already. With them the list is complete when it is drawn.
+    if (early) await Promise.resolve(library.labels(early.ids.map(id => timeline.byId.get(id)))).catch(()=>{});
     installMapNotes(app,library,(p,index)=>{
       app.stopAutoplay();
       app.closeGenealogyCard();
@@ -1574,10 +1661,12 @@ async function init() {
     const mapLink = ['event','person','polity','trace'].some(key => initialParams.has(key));
     const showPeople = userChoseView ? !pane.hidden :
       !!bio || (!mapLink && initialParams.get('view') !== 'chronicle');
-    toggle(showPeople, {mapOnly:mapLink && !showPeople, initial:true, skipList:!!bio});
+    const draw = () => toggle(showPeople, {mapOnly:mapLink && !showPeople, initial:true, skipList:!!bio});
+    if (early && showPeople) takeOver(draw); else draw();
     // The atlas opened its callout before this pane existed. Judge it again by the year.
     if (showPeople && !mapLink) app._syncAutoMilestoneBalloon(app.dynasties[app.dynastyIdx]);
     if (bio && showPeople) detail(bio,false,initialParams);
+    else if (early?.press && showPeople && !userChoseView) pane.querySelector(early.press)?.click();
     else if (!userChoseView && !mapLink && !app.embed && initialParams.get('read')==='1' &&
       catalog.read_together?.[app.year]) openReadings(app.year);
   } catch (err) {

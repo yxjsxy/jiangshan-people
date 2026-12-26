@@ -93,24 +93,26 @@ async function initialFiles(search, stallAt=0) {
   vm.runInNewContext(source,{document,window:win,location:{search},URL,URLSearchParams,fetch,
     AbortController,TextDecoder,setTimeout:schedule,clearTimeout:id=>timers.delete(id)});
   const pending=[...win.JiangshanFirstPage];
-  assert.equal(pending.length,2);
-  assert.equal(signals.length,2);
+  // The directory, and either one biography or the names and captions of the opening year.
+  const count=search ? 2 : 3;
+  assert.equal(pending.length,count);
+  assert.equal(signals.length,count);
   const names=pending.map(([url])=>url.slice(scope.length).split('?')[0].split('/').pop());
   assert.ok(names.includes('guide.json'));
-  if (!search) assert.ok(names.includes('labels-00.json'));
+  if (!search) assert.ok(names.includes('labels-00.json') && names.includes('names-00.json'));
   else assert.match(names[0],/^[a-f0-9]{2}\.json$/);
   // Before the reader asks for these promises, only the absolute cap is active.
-  assert.equal(timers.size,2);
+  assert.equal(timers.size,count);
   assert.equal(idleTimers.length,0);
   if (stallAt!==120000) {
     for (const [,entry] of pending) {
       assert.equal(entry.take(),entry.ready);
       assert.equal(entry.take(),entry.ready);
     }
-    assert.equal(idleTimers.length,2);
+    assert.equal(idleTimers.length,count);
   }
   if (stallAt) {
-    assert.equal(timers.size,stallAt===120000 ? 2 : 4);
+    assert.equal(timers.size,stallAt===120000 ? count : count*2);
     for (const {fn,ms} of timers) if (ms===stallAt) fn();
     for (const [,entry] of pending) await assert.rejects(entry.ready,{name:'AbortError'});
     assert.ok(signals.every(signal=>signal.aborted));
@@ -120,7 +122,7 @@ async function initialFiles(search, stallAt=0) {
       assert.equal(result.url,url);
       assert.equal(result.title,'兰亭集序');
     }
-    assert.equal(idleTimers.length,6); // two initial timers, four resets
+    assert.equal(idleTimers.length,count*3); // one initial timer each, two resets
     assert.ok(signals.every(signal=>!signal.aborted));
   }
   for (const [,entry] of pending) assert.equal(entry.take(),entry.ready);

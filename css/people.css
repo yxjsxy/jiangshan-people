@@ -732,6 +732,10 @@
 }
 #people-wait {overflow:hidden auto;flex:1;min-height:0}
 #people-wait > .people-note {margin:0;padding:14px 18px 0}
+#map-wait {position:absolute;inset:0;display:grid;place-content:center;pointer-events:none}
+#map-wait #opening-text {position:static;transform:none;width:auto;padding:0;border:0;background:none;box-shadow:none;text-align:center;pointer-events:auto}
+/* Chosen before its article could be opened. */
+#people-pane .person-entry[aria-busy=true] {background:#ebe3d3}
 /* Where the names will stand. */
 .people-lines {padding:4px 18px}
 .people-lines i {display:block;height:13px;margin:0 0 11px;border-radius:3px;background:#e7dece}

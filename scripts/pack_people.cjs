@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const path = require('node:path');
+const vm = require('node:vm');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 function pack(root, check = false) {
   const at = file => path.join(root, file);
@@ -131,6 +132,58 @@ function pack(root, check = false) {
     const keys=[...new Set(cardIndex.at(y).map(({p})=>Number(p.volume.slice(7))))].sort((a,b)=>a-b);
     if (!periods.length || keys.join()!==periods.at(-1)[1].join()) periods.push([y,keys]);
   }
+  const names = firstPages();
+  // The opening year is listed before the atlas and the full directory are in. Beside each
+  // caption volume goes a file with only what that list reads: dates, reigns, rank, headlines.
+  function firstPages() {
+    const ordinal = n => n <= 1 ? '元' : (n > 19 ? '零一二三四五六七八九'[Math.floor(n/10)] : '') + (n > 9 ? '十' : '') +
+      (n%10 ? '零一二三四五六七八九'[n%10] : '');
+    const box = {};
+    box.window = box;
+    vm.createContext(box);
+    for (const file of ['js/map_data.js','js/people_origins.js','js/people_early.js']) vm.runInContext(read(file),box,{timeout:12000});
+    const spans = [...box.JiangshanOrigins.periods.map(d=>[d,true]),...box.DYNASTY_DATA.map(d=>[d,false])];
+    const keysAt = y => periods.findLast(([start]) => y >= start)?.[1] || [];
+    const pages = new Map(Object.keys(volumes).map(key=>[Number(key.slice(7)),{people:[],era_registry:[],thrones:[],eras:[],events:{},notes:{}}]));
+    const home = new Map();
+    const FIELDS = ['id','name','personal_name','aliases','birth','death','filter_start','filter_end','profile_level',
+      'succession_order','weight','portrait_available','portrait','historical_portrait','portrait_kind','bounds','witness_period',
+      'reign_spans','approximate_dates','disputed_dates','year_filter_reliable','hasLife','volume'];
+    for (const p of guide.people) {
+      const n = Number(p.volume.slice(7)), row = {};
+      home.set(p.id,n);
+      for (const k of FIELDS) if (k in p) row[k]=p[k];
+      if (p.atlas) row.atlas = true;
+      row.moments = p.moments.map(([y,,priority,kind])=>[y,null,priority,kind]);
+      pages.get(n).people.push(row);
+    }
+    for (const {track,from,to,era,base,person_id,estimated} of guide.era_registry)
+      pages.get(home.get(person_id)).era_registry.push({track,from,to,era,base,person_id,...(estimated ? {estimated} : {})});
+    for (const row of guide.thrones || []) pages.get(home.get(row[0])).thrones.push(row);
+    for (let y=-1600;y<=2027;y++) {
+      const keys = y ? keysAt(y) : [];
+      if (!keys.length) continue;
+      const [d,early] = spans.findLast(([d]) => y >= d.fromYear) || spans[0];
+      const told = d.milestones.filter(m => m.year === y).map(m => m.headline);
+      if (early) pages.get(keys[0]).notes[y] = told[0] || box.JiangshanOrigins.eraLabel({_zh:s=>s,_toChineseEraNum:ordinal},y);
+      else if (told.length) pages.get(keys[0]).events[y] = told;
+      for (const era of guide.eras?.rows || []) {
+        const list = pages.get(keys[0]).eras;
+        if (era[2] <= y && y <= era[3] && !list.includes(era)) list.push(era);
+      }
+    }
+    const versions = [];
+    for (const [n,page] of pages) {
+      versions[n] = sha(JSON.stringify(page)).slice(0,12);
+      update(folder+'/names-'+String(n).padStart(2,'0')+'.json',JSON.stringify({version:versions[n],...page})+'\n');
+    }
+    for (const file of fs.readdirSync(at(folder))) {
+      if (!/^names-[0-9]+\.json$/.test(file) || pages.has(Number(file.slice(6,-5)))) continue;
+      if (check) throw Error('Obsolete first page: '+file);
+      fs.unlinkSync(at(folder+'/'+file));
+    }
+    return versions;
+  }
   const personal = Object.fromEntries([...shards].map(([part,rows]) =>
     [part,[revisions[part],...rows.map(p=>p.id)]]));
   // JSON only. Keep the browser code in index.html, outside the generated data.
@@ -138,7 +191,7 @@ function pack(root, check = false) {
   const {name,bio,witness_period} = directory.people.find(row=>row.id===firstId);
   const title = [name,witness_period?.label].filter(Boolean).join(' · ');
   const preloadData = JSON.stringify({
-    parts:personal, versions:Object.values(volumes), notes:guide.notes,
+    parts:personal, versions:Object.values(volumes), names, notes:guide.notes,
     bands:periods.reverse(), home:{title,bio},
   }).replace(/</g,'\\u003c');
   const slot = /(<script type="application\/json" id="reader-files">)[\s\S]*?(<\/script>)/;

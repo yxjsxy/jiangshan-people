@@ -53,6 +53,35 @@ for (const p of directory.people) {
   assert.ok(guide.volumes[volume]);
   assert.deepEqual(record,p);
 }
+// The opening page lists its year from the small files of that year alone. For every year
+// it must hold the same people as the full directory, in the same order and words.
+const started=JSON.parse(fs.readFileSync(path.join(root,'index.html'),'utf8')
+  .match(/id="reader-files">([\s\S]*?)<\/script>/)[1]);
+const shown=(timeline,year)=>{
+  const rows=timeline.at(year), others=rows.filter(r=>!r.throne);
+  const cast=timeline.cast(others,'',new Set());
+  return [rows,cast,timeline.company(others.filter(r=>!cast.includes(r)),year)].map(list=>list.map(r=>[
+    r.p.id,r.p.name,r.p.personal_name,r.p.bio,r.p.birth,r.p.death,r.p.portrait,r.p.reign_spans,r.throne,r.inheritedEra,
+    timeline.onRecord(r),r.moment && [r.moment.year,r.moment.text,r.moment.kind],
+    r.reigns.map(({era,from,base,estimated})=>[era,from,base,!!estimated])]));
+};
+started.bands.forEach(([start,volumes],i)=>{
+  const pages=volumes.map(n=>read('reader/names-'+String(n).padStart(2,'0')));
+  pages.forEach((page,k)=>assert.equal(page.version,started.names[volumes[k]]));
+  if (!volumes.length) return;
+  const all=key=>pages.flatMap(page=>page[key]);
+  const early=build({readerVersion:1,periods:[],searchForms:'  ',people:all('people'),era_registry:all('era_registry'),thrones:all('thrones')});
+  for (const n of volumes) {
+    const id='labels-'+String(n).padStart(2,'0');
+    early.attachLabels(id,read('reader/'+id).items);
+  }
+  const eras=new Set(all('eras').map(e=>e[0])), end=i ? started.bands[i-1][0] : 1912;
+  for (let year=start;year<end;year++) if (year) {
+    assert.deepEqual(shown(early,year),shown(first,year),'opening page of '+year);
+    for (const [id,,from,to] of guide.eras.rows) if (from<=year && year<=to) assert.ok(eras.has(id),year+' '+id);
+    if (year<-403) assert.ok(pages.some(page=>page.notes[year]),'dating of '+year);
+  }
+});
 // The list shows one line per period. Its full overview is one small file.
 const eras=read('reader/eras');
 assert.equal(guide.eras.version,eras.version);
