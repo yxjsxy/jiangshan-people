@@ -28,7 +28,7 @@ DATA_SCRIPTS = {'atlas_boot.js', 'atlas_snapshots.js', 'china_geo_data.js', 'map
 def included(path):
     name = path.as_posix()
     return (name in FILES or
-            re.fullmatch(r'data/people/reader/(?:[0-9a-f]{2}|labels-[0-9]{2})\.json', name) or
+            re.fullmatch(r'data/people/reader/(?:[0-9a-f]{2}|(?:labels|names)-[0-9]{2})\.json', name) or
             re.fullmatch(r'js/snapshots/[a-z]+\.js', name) or
             (path.parent == Path('css') and path.suffix == '.css') or
             (path.parent == Path('js') and path.suffix == '.js') or
@@ -89,6 +89,8 @@ def write_reader_cache(out, directory, guide):
         file = root / (key + '.json')
         digest = sha(file)
         assets[file.relative_to(out).as_posix()+'?v='+(version or digest[:10])] = digest
+    for file in root.glob('names-*.json'):
+        assets[file.relative_to(out).as_posix()+'?v='+json.loads(file.read_text())['version']] = sha(file)
     template = (ROOT/'scripts/reader-worker.js').read_text()
     marker = '/* PUBLIC_FILES */ {}'
     if template.count(marker) != 1:
@@ -157,6 +159,8 @@ def main(out):
         path = out / 'data/people/reader' / (key + '.json')
         if not path.is_file() or json.loads(path.read_text())['version'] != expected:
             raise ValueError('Missing or stale captions ' + key)
+        if not path.with_name(key.replace('labels', 'names') + '.json').is_file():
+            raise ValueError('Missing first page beside ' + key)
     if json.loads((out/'data/people/reader/notes.json').read_text())['version'] != guide['notes']:
         raise ValueError('Stale reading notes')
     if json.loads((out/'data/people/reader/eras.json').read_text())['version'] != guide['eras']['version']:
