@@ -10,6 +10,7 @@ import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=a9a387139e';
 import { lifeLine, bindLife } from './people_life_play.js?v=b297a044cf';
+import { installLayers } from './people_layers.js?v=f3072272aa';
 import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
 
 (() => {
@@ -90,6 +91,7 @@ let chronicle, chronicleOrigin = null, listYear = null;
 let readingPosition = null;
 let eraOpen = null;
 let landscape = {sync() {}, clear() {}}, life = null;
+let layers = {match: () => true, keep() {}};
 // Hide the map to read, or put it back. A phone starts with the text at full
 // height: its map would leave barely a dozen lines. The choice is remembered.
 const wideKey = () => app._isMobileViewport() ? 'jiangshan-reading-phone' : 'jiangshan-reading-wide';
@@ -570,6 +572,7 @@ function list(restore=false) {
   listYear = app.year;
   chronicleOrigin = null;
   trail.length = 0;
+  layers.keep();
   app._scheduleUrlSync();
   document.querySelector('#workspace-body').classList.remove('has-article');
   pane.innerHTML = `${listHead()}
@@ -630,6 +633,8 @@ function list(restore=false) {
     const button = e.target.closest('[data-person]');
     if (!button) return;
     savedScroll = container.scrollTop;
+    app.stopAutoplay();
+    syncReadingURL();
     opener = button.dataset.person;
     const target = timeline.byId.get(opener);
     const {foundWork:work,foundChapter:chapter} = button.dataset;
@@ -775,6 +780,7 @@ function articleYear(y) {
 function followPerson(p, article, button) {
   const other = timeline.byId.get(button.dataset.related);
   if (!other) return;
+  syncReadingURL();
   const buttons = [...article.querySelectorAll('[data-related]')];
   const open = [...article.querySelectorAll('details')].map(d => d.open);
   if (trail.length >= 100) trail.shift();
@@ -792,6 +798,7 @@ function previousPerson() {
   detail(prev.p);
   if (prev.position) rememberPosition(prev.position);
   const article = pane.querySelector('.person-article');
+  if (!article) return;
   article.querySelectorAll('details').forEach((d,i) => { d.open = !!prev.open[i]; });
   article.scrollTop = prev.scroll;
   const button = article.querySelectorAll('[data-related]')[prev.index];
@@ -951,6 +958,57 @@ function backToResults() {
   if (query.trim()) articleYear(listYear);
   list(true);
 }
+// What is open, lowest first, and how the device's back button closes it (people_layers.js).
+const shownDialog = () => document.querySelector('body > dialog[open]:not(#read-together)');
+const isShown = id => !!document.getElementById(id) && !document.getElementById(id).classList.contains('is-hidden');
+function openLayers() {
+  const origin = chronicleOrigin, all = [];
+  if (searching) all.push('search');
+  if (isShown('genealogy-card')) all.push('card');
+  if (pane.hidden || (origin && !origin.wasPeople)) all.push('record');
+  if (origin?.mode==='group' || document.querySelector('#read-together[open]')) all.push('readings');
+  if (selected && !(pane.hidden && origin))
+    [...trail.map(step => step.p), selected].forEach((p,i) => all.push('article:' + i + ':' + p.id));
+  if (shownDialog()) all.push('dialog');
+  if (isShown('challenge-card')) all.push('quiz');
+  return all;
+}
+function closeLayer(name) {
+  if (name==='quiz') app.stopChallenge();
+  else if (name==='dialog') shownDialog()?.close();
+  else if (name==='readings') document.querySelector('#read-together[open]')?.close();
+  else if (name==='card') app.closeGenealogyCard();
+  else if (name==='record') toggle(true);
+  else if (name==='search') { query = ''; searching = false; list(); }
+  else if (trail.length) previousPerson();
+  else if (chronicleOrigin) backToChronicle();
+  else {
+    // The names as they were left, also when the article moved the timeline.
+    articleYear(Number(new URLSearchParams(location.search).get('year')) || listYear);
+    list(true);
+  }
+}
+// Forward, or back to a page from before a reload: only the address is left of it.
+function followAddress(params) {
+  const p = timeline.byId.get(params.get('bio')), y = Number(params.get('year'));
+  if (p) {
+    if (selected?.id===p.id && !pane.hidden) return;
+    trail.length = 0;
+    chronicleOrigin = null;
+    articleYear(y);
+    if (pane.hidden) toggle(true,{skipList:true});
+    return detail(p,true,params);
+  }
+  if (['event','person','polity','trace'].some(key => params.has(key))) return;
+  if (selected || pane.hidden || (y && app.year!==y)) {
+    articleYear(y);
+    if (selected || !pane.hidden) list();
+    if (pane.hidden && params.get('view')!=='chronicle') toggle(true);
+  }
+  if (params.get('view')!=='chronicle') return;
+  if (!pane.hidden) toggle(false); else syncChronicle();
+  if (params.get('read')==='1' && library.directory.read_together?.[app.year]) openReadings(app.year);
+}
 // The film of one life ends with its page.
 function leaveLife() {
   const last = life;
@@ -960,6 +1018,7 @@ function leaveLife() {
 function detail(p, focus=false, params=null) {
   const ticket = ++readingTicket;
   leaveLife();
+  layers.keep();
   const cached = library.cached(p.id);
   if (cached) return renderDetail(cached,focus,params);
   clearReadingPin();
@@ -1279,7 +1338,7 @@ function renderDetail(p, focus, params) {
     if (move && Number.isInteger(stop) && p.itinerary[stop]) move(stop);
     else for (const key of ['chapter','work','entry']) {
       const value = Number(params.get(key));
-      const refs = key==='chapter' && params===initialParams && p.life_story?.chapter_refs;
+      const refs = key==='chapter' && params.has('bio') && p.life_story?.chapter_refs;
       const i = refs ? refs.indexOf(value) : value-1;
       if (!Number.isInteger(i) || i<0 || i>=10000) continue;
       const selector = (key==='entry' ? '#atlas-event-' : '#life-'+key+'-')+i;
@@ -1297,6 +1356,17 @@ function renderDetail(p, focus, params) {
     }
   }
   if (!PUBLIC_MODE && job?.person===p.id) poll(job.id);
+}
+function installBack() {
+  layers = installLayers({shown:openLayers, close:closeLayer, reopen:followAddress, written:syncReadingURL});
+  const write = app._writeUrlState;
+  // An address is only ever written to the entry it belongs to.
+  app._writeUrlState = function(...args) { if (layers.match()) return write.apply(this,args); };
+  new MutationObserver(layers.keep).observe(document.body,{childList:true});
+  for (const id of ['genealogy-card','challenge-card']) {
+    const card = document.getElementById(id);
+    if (card) new MutationObserver(layers.keep).observe(card,{attributes:true,attributeFilter:['class']});
+  }
 }
 function markYear() {
   pane.querySelectorAll('[data-atlas-year]').forEach(item =>
@@ -1324,6 +1394,7 @@ function openReadings(year,restore,filter) {
 }
 function readPeer(p,entry,mode,filter) {
   const origin = {year:app.year, scroll:chronicle.scrollTop, id:p.id, mode, filter, wasPeople:!pane.hidden};
+  if (mode!=='group') syncReadingURL();
   toggle(true);
   trail.length = 0;
   chronicleOrigin = origin;
@@ -1506,6 +1577,7 @@ function toggle(open, {mapOnly=false, initial=false, skipList=false} = {}) {
     if (!mapOnly && mobile && !app.mobileChronicleOpen) app.toggleMobileChronicle(true);
     if (!initial) button.focus({preventScroll:true});
   }
+  layers.keep();
   app._scheduleUrlSync();
   if (!initial || !open || !app._cameraResizeObserver) window.dispatchEvent(new Event('resize'));
 }
@@ -1646,6 +1718,7 @@ async function init() {
           } else if (!pane.hidden) list();
           if (top) pane.querySelector('.people-results').scrollTop = top;
         }
+        layers.keep();
         if (pane.hidden) syncChronicle();
         if (fromArticle) landscape.clear(); else followLand();
       }
@@ -1666,8 +1739,12 @@ async function init() {
     // The atlas opened its callout before this pane existed. Judge it again by the year.
     if (showPeople && !mapLink) app._syncAutoMilestoneBalloon(app.dynasties[app.dynastyIdx]);
     if (bio && showPeople) detail(bio,false,initialParams);
-    else if (early?.press && showPeople && !userChoseView) pane.querySelector(early.press)?.click();
-    else if (!userChoseView && !mapLink && !app.embed && initialParams.get('read')==='1' &&
+    if (!app.embed) installBack();
+    if (bio && showPeople) { /* the article is what was asked for */ }
+    else if (early?.press && showPeople && !userChoseView) {
+      app._armUrlSync(true);
+      pane.querySelector(early.press)?.click();
+    } else if (!userChoseView && !mapLink && !app.embed && initialParams.get('read')==='1' &&
       catalog.read_together?.[app.year]) openReadings(app.year);
   } catch (err) {
     pane.innerHTML = `<div role="alert" class="people-note"><p>人物资料加载失败（${esc(err.message)}）。</p><button type="button">重新载入本页</button></div>`;

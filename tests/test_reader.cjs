@@ -273,3 +273,4 @@ console.log(JSON.stringify({...stats,years,searches:tests.size,biographies:resto
   excerpts,readings,eras:files.length,snapshots:Object.keys(all).length}));
 // Playback, changing rivers and the curve of a life share these records.
 require('./test_motion.cjs');
+require('./test_back.cjs');
