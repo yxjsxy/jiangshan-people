@@ -97,6 +97,23 @@ class PublicationTest(unittest.TestCase):
                 self.assertNotIn('返回頂部', work['full_text'])
                 self.assertNotIn('参阅维基百科中的', work['full_text'])
 
+    def test_front_door(self):
+        """The star goes to this repository, the thanks to the original, the shared card to a real picture."""
+        html = (ROOT / 'index.html').read_text()
+        own, original = 'https://github.com/yxjsxy/jiangshan-people', 'https://github.com/DeanChensj/jiangshan-map'
+        links = dict(re.findall(r'<a id="([\w-]+)"[^>]*? href="([^"]+)"', html))
+        self.assertEqual(links['act-github-star'], own)
+        self.assertEqual(links['lnk-more-github'], own)
+        self.assertEqual(links['lnk-more-upstream'], original)
+        self.assertIn(own, (ROOT / 'js/atlas_quiz.js').read_text())
+        image = re.search(r'property="og:image" content="https://yxjsxy\.github\.io/jiangshan-people/([^"]+)"', html)[1]
+        data = (ROOT / image).read_bytes()
+        self.assertEqual(data[:2], b'\xff\xd8')
+        self.assertLess(len(data), 400_000)
+        for name in re.findall(r'\]\((docs/screenshots/[^)]+)\)', (ROOT / 'README.md').read_text()):
+            self.assertTrue((ROOT / name).is_file(), name)
+        self.assertIn(original, (ROOT / 'README.md').read_text())
+
     def test_editorial_coverage(self):
         people = {p['id']:p for p in self.data['people']}
         other = {'qing', 'modern', 'minguo', 'contemporary'}

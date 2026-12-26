@@ -1,12 +1,27 @@
 # 江山人物志 · 时间轴上的历史人物百科
 
-**[打开江山人物志](https://yxjsxy.github.io/jiangshan-people/)** · [殷墟与妇好](https://yxjsxy.github.io/jiangshan-people/?year=-1250&bio=fuhao) · [赤壁之战的同年人物](https://yxjsxy.github.io/jiangshan-people/?year=208&view=chronicle) · [苏轼的黄州岁月](https://yxjsxy.github.io/jiangshan-people/?year=1082&bio=sushi)
+**拖动时间轴，看那一年还有谁活着，各自在经历什么。**
 
-在线版由 GitHub Pages 独立托管，打开即可阅读。人物、作品、地图与历史图像都来自这个仓库。生成新画像需要单独运行本机工作台。
+### [▶ 打开江山人物志](https://yxjsxy.github.io/jiangshan-people/)
 
-拖动地图下方的时间轴，右栏会列出当时在世或有活动记录的人物。点「史志」看这一年的大事，再点人名，沿着他的经历读下去。读到下一个人，还可以回到刚才那一段。
+电脑、手机打开就能读，不用安装，也不用注册。
 
-同是元丰五年，苏轼在黄州遇到两场雨。沙湖道上有《定风波》，寒食节前后有《寒食雨二首》。把两篇作品放回他的日子里，可以同时读到豁达、困顿和对故乡的惦念。
+[![拖动时间轴从三国到北宋，点开苏轼，播放他的一生](docs/screenshots/tour.webp)](https://yxjsxy.github.io/jiangshan-people/?year=1082)
+
+元丰五年，苏轼在黄州遇到两场雨，一场写成《定风波》，一场写成《寒食雨二首》。同一年，司马光在洛阳还没有写完《资治通鉴》，王安石已经退居江宁，宋神宗在开封等来了永乐城的败报。[从 1082 年读起](https://yxjsxy.github.io/jiangshan-people/?year=1082)。
+
+- **同时期的人**　从商代读起，拖到哪一年，就列出哪一年的人，帝王排在最前。收录 1,244 人。
+- **一个人的一生**　1,197 人有分章传记。其中 916 人可以按「播放一生」，年份、地图和正文一起往前走。
+- **作品和评价**　796 张作品卡，附写作背景和赏析。2,239 条署名评价，史家的判断和后人的说法分开标明。
+- **能查出处**　5,658 章可以展开史料原文对读。年月、说法有争议的地方，尽量保留异说和依据。
+
+**再从这几处进去看看**：[赤壁之战那一年](https://yxjsxy.github.io/jiangshan-people/?year=208&view=chronicle) · [殷墟与妇好](https://yxjsxy.github.io/jiangshan-people/?year=-1250&bio=fuhao) · [诸葛亮](https://yxjsxy.github.io/jiangshan-people/?year=207&bio=zhugeliang) · [蔡琰归汉](https://yxjsxy.github.io/jiangshan-people/?year=207&bio=caiyan&work=1)
+
+喜欢的话，欢迎点一颗 Star，让更多人看到。发现史实或图像有误，请[提 Issue](https://github.com/yxjsxy/jiangshan-people/issues)，附上出处更好。
+
+本项目由 [DeanChensj 的「江山时序」](https://github.com/DeanChensj/jiangshan-map)扩展而来，地图与时间轴出自原作，谨致谢意。
+
+<sub>An interactive timeline of people in Chinese history, from the Shang dynasty onward, with a historical map. Biographies are in Chinese; the map interface is also available in English. Built on [Jiangshan Atlas](https://github.com/DeanChensj/jiangshan-map) by DeanChensj.</sub>
 
 ## 与上游「江山时序」的关系
 
@@ -18,8 +33,6 @@
 例如读苏轼，想看他何时到黄州、沿途经过哪里，可以打开[江山时序的苏轼行迹](https://deanchen.me/jiangshan-map/?person=sushi)；想读他在黄州的生活、作品和出处，可以打开[江山人物志的黄州篇](https://yxjsxy.github.io/jiangshan-people/?year=1082&bio=sushi)。
 
 上游署名、采用版本与代码许可见 [NOTICE](NOTICE)；各类数据与图像的许可见[第三方来源与许可](THIRD_PARTY_NOTICES.md)。地图边界为历史示意，不是精确测绘。
-
-![公元208年的时间轴、历史地图与同时期人物](docs/screenshots/timeline.jpg)
 
 ## 从哪里开始读
 

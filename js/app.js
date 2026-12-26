@@ -2637,13 +2637,13 @@
       if (ghBtn) {
         ghBtn.title =
           this.locale === 'en'
-            ? 'Star DeanChensj/jiangshan-map on GitHub'
-            : this._zh('在 GitHub 上为「江山时序」点亮 Star');
+            ? 'Star yxjsxy/jiangshan-people on GitHub'
+            : this._zh('在 GitHub 上为「江山人物志」点亮 Star');
       }
       const moreBtn = this._id('act-more-menu');
       if (moreBtn) {
         const moreLbl =
-          this.locale === 'en' ? 'Story & author links' : this._zh('创作手记与更多链接');
+          this.locale === 'en' ? 'Credits & links' : this._zh('致谢与更多链接');
         moreBtn.title = moreLbl;
         if (typeof moreBtn.setAttribute === 'function') {
           moreBtn.setAttribute('aria-label', moreLbl);
@@ -2653,14 +2653,16 @@
         const el = this._id(id);
         if (el) el.textContent = this.locale === 'en' ? enTxt : this._zh(zhTxt);
       };
-      setMoreCopy('lbl-more-story', 'Making-Of Essay (ZH)', '创作手记 · 幕后故事');
+      setMoreCopy('lbl-more-upstream', 'Built on Jiangshan Atlas', '致谢 · 原作「江山时序」');
+      setMoreCopy('sub-more-upstream', 'Map and timeline by DeanChensj', '地图与时间轴出自 DeanChensj');
+      setMoreCopy('lbl-more-story', 'The Making of Jiangshan Atlas (ZH)', '江山时序 · 创作手记');
       setMoreCopy('sub-more-story', 'From textbook maps to Jiangshan', '从课本插图到开源历史地图');
-      setMoreCopy('lbl-more-about', 'About & More Projects', '作者博客 · 更多作品');
+      setMoreCopy('lbl-more-about', 'Jiangshan Atlas author · Blog', '江山时序作者 · 博客与作品');
       setMoreCopy('sub-more-about', 'deanchen.me', 'deanchen.me');
       setMoreCopy('lbl-more-contact', 'Guestbook & Feedback', '留言与勘误');
       setMoreCopy('sub-more-contact', 'Public notes · Report errata', '访客留言 · 史料勘误反馈');
       setMoreCopy('lbl-more-github', 'GitHub Repository', 'GitHub 开源仓库');
-      setMoreCopy('sub-more-github', 'DeanChensj/jiangshan-map · ★ Star', 'DeanChensj/jiangshan-map · ★ Star');
+      setMoreCopy('sub-more-github', 'yxjsxy/jiangshan-people · ★ Star', 'yxjsxy/jiangshan-people · ★ Star');
       if (typeof this._updateFeedbackUi === 'function') this._updateFeedbackUi();
       this._updateMusicUi();
       this._updateAutoplayUi();
@@ -2795,7 +2797,7 @@
       }
       const ariaMap = [
         ['layers-popover', 'Map layers', '地图图层开关'],
-        ['more-popover', 'Story & author links', '创作手记与更多链接'],
+        ['more-popover', 'Credits & links', '致谢与更多链接'],
         ['challenge-card', 'Ancient Place Quiz', '古地名小试挑战'],
         ['genealogy-card', 'Place administrative genealogy', '古今地点沿革卡片'],
         ['journey-card', 'Historical route overlay', '行迹叠图卡片'],
@@ -6728,8 +6730,8 @@
         const isStory = Boolean(p && p.isStory);
         const paramKey = isStory ? 'event' : 'person';
         pageTitle = isEn
-          ? `${pName} — ${isStory ? 'Event Storyline' : 'Historical Events'} Map · Jiangshan Atlas of China`
-          : `${pName}${isStory ? '历史大事件全脉络' : '生平纪事地图'} · 江山时序中国历史地图`;
+          ? `${pName} — ${isStory ? 'Event Storyline' : 'Historical Events'} Map · Jiangshan People`
+          : `${pName}${isStory ? '历史大事件全脉络' : '生平纪事地图'} · 江山人物志`;
         pageDesc = isEn
           ? `Interactive spatio-temporal chronicle of ${pName} across ${this.activePerson.events.length} historical sites in the Jiangshan Atlas of China.`
           : `${pName}${isStory ? '' : '生平'} ${this.activePerson.events.length} 处历史事件时空落点、历代疆域与古今地名对照。`;
@@ -6740,8 +6742,8 @@
         const dSeat = this.dynastySeat(cur);
         const dSum = this.dynastySummary(cur);
         pageTitle = isEn
-          ? `${dName} (${dSpan}) Map · Jiangshan Historical Atlas of China`
-          : `${dName}历史地图（${dSpan}）疆域政区与古今地名 · 江山时序`;
+          ? `${dName} (${dSpan}) Map · Jiangshan People`
+          : `${dName}历史地图（${dSpan}）疆域政区与古今地名 · 江山人物志`;
         pageDesc = isEn
           ? `${dName} (${dSpan}) historical territory, administrative divisions & cities. Capital: ${dSeat}. ${dSum}`
           : `${dName}（${dSpan}）历史疆域与州郡政区地图。都城：${dSeat}。${dSum}`;
