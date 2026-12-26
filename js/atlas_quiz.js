@@ -909,7 +909,7 @@
       );
       this._id('challenge-verdict').innerHTML =
         `<span class="challenge-finish-verdict"><span>${againMsg}</span>` +
-        `<a class="challenge-star-link" href="https://github.com/DeanChensj/jiangshan-map" target="_blank" rel="noopener noreferrer">${starCta}</a></span>`;
+        `<a class="challenge-star-link" href="https://github.com/yxjsxy/jiangshan-people" target="_blank" rel="noopener noreferrer">${starCta}</a></span>`;
       const shareBtn = this._id('act-share-quiz');
       if (shareBtn) {
         shareBtn.textContent = this.uiStr('quiz_share_btn', '分享战绩图');
