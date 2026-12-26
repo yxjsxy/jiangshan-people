@@ -155,8 +155,9 @@
               focusYear: focusY,
               isPass: true,
               passKey: p.key,
-              remark: `${p.rangeZh} · ${p.chokepointZh}`,
-              remarkEn: `${p.rangeEn} — ${p.chokepointEn}`,
+              // The second half comes with js/lore_detail.js, often after the first question.
+              get remark() { return [p.rangeZh, p.chokepointZh].filter(Boolean).join(' · '); },
+              get remarkEn() { return [p.rangeEn, p.chokepointEn].filter(Boolean).join(' — '); },
             },
           });
         }

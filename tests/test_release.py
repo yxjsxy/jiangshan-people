@@ -106,6 +106,13 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(links['lnk-more-github'], own)
         self.assertEqual(links['lnk-more-upstream'], original)
         self.assertIn(own, (ROOT / 'js/atlas_quiz.js').read_text())
+        # The square on the score card is drawn from a matrix. It must lead to this edition as well.
+        poster = (ROOT / 'js/quiz_poster.js').read_text()
+        self.assertIn("SHARE_URL_FULL = 'https://yxjsxy.github.io/jiangshan-people/?quiz=1'", poster)
+        self.assertNotIn('deanchen.me', poster)
+        rows = re.findall(r"^    '([01]{33})',$", poster, re.M)
+        self.assertEqual(len(rows), 33)
+        self.assertEqual(hashlib.sha256(''.join(rows).encode()).hexdigest()[:16], 'b957b9d2c0ebc435')
         image = re.search(r'property="og:image" content="https://yxjsxy\.github\.io/jiangshan-people/([^"]+)"', html)[1]
         data = (ROOT / image).read_bytes()
         self.assertEqual(data[:2], b'\xff\xd8')
