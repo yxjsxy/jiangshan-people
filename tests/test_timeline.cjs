@@ -321,7 +321,7 @@ assert.ok(notes[1639].note.includes('崇祯十一年十二月'));
 assert.ok(notes[1644].note.includes('李自成建大顺，改元永昌'));
 assert.ok(notes[1644].note.includes('张献忠建大西，改元大顺'));
 const shelf = data.read_together;
-assert.ok(Object.keys(shelf).length>=386);
+assert.ok(Object.keys(shelf).length>=512);
 assert.ok(Object.values(shelf).flatMap(g=>g.entries).filter(e=>e.work).length>=59);
 assert.ok(shelf[1070].entries.filter(e=>e.work).length>=2);
 for (const [key,{entries,title,note}] of Object.entries(shelf)) {
@@ -332,7 +332,7 @@ for (const [key,{entries,title,note}] of Object.entries(shelf)) {
   const active=at(y);
   for (const e of entries) {
     const p=byId.get(e.id);
-    assert.ok(p.supplement && p.life_story);
+    assert.ok((p.supplement || p.added_on) && p.life_story);
     const visible=active.find(r=>r.p.id===p.id);
     assert.ok(visible && !visible.inheritedEra && visible.moment &&
       !['period','date','estimated'].includes(visible.moment.kind), key+' '+p.name);
