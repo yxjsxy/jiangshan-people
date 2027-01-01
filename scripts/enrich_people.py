@@ -91,7 +91,7 @@ class Editor:
             'type': '古籍原文 · ' + ('维基文库同卷' if direct else '维基文库检索'),
             'locator': entry['locator'],
             'note': f'{"页内" if direct else "站内"}检索「{entry["locator"]}」。引文据古籍电子文本核对，异体字与标点可能与所链版本不同。',
-            'checked_on': ADDED, 'cached_text': entry['url'],
+            'checked_on': entry.get('checked', ADDED), 'cached_text': entry['url'],
         })
         return f'book_added_{n}'
 
