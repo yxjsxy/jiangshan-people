@@ -9,7 +9,7 @@ const read=name=>JSON.parse(fs.readFileSync(path.join(root,'data/people',name+'.
 const text=name=>fs.readFileSync(path.join(root,name),'utf8');
 const build=require(path.join(root,'js/people_timeline.js'));
 
-const data=read('people'), guide=read('reader/guide'), eras=read('reader/eras');
+const data=read('people'), guide=build.expand(read('reader/guide')), eras=read('reader/eras');
 const timeline=build(guide);
 const names=rows=>rows.map(r=>r.p.name);
 
@@ -89,6 +89,9 @@ for (const p of data.people) {
   const levels=life.fortunes.map(f=>f[1]);
   assert.ok(Math.max(...levels)-Math.min(...levels)>=3,p.name+' never rises or falls');
   const html=lifeLine(p,{esc,year});
+  // With a year, the page already stands at its chapter when it is first drawn.
+  const at=life.chapters.findLast(c=>c.year!=null)?.year;
+  if (at!=null) assert.match(lifeLine(p,{esc,year},at),/life-point [^"]*is-now"[^>]*[\s\S]*class="life-now" aria-live="off"><b>/,p.name);
   assert.equal(html.match(/class="life-point /g).length,life.chapters.length);
   assert.ok(html.includes('编辑按各章史事所作的判断'));
 }

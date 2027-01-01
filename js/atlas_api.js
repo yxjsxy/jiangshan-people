@@ -703,10 +703,7 @@
             if (!m.coord) continue;
             const site = (m.site || '').toLowerCase();
             const head = (m.headline || '').toLowerCase();
-            const enPair =
-              this.enLocale &&
-              this.enLocale.milestones &&
-              this.enLocale.milestones[`${d.key}:${m.year}`];
+            const enPair = this._enMilestoneEntry(d, m);
             const headEn = (
               m.headlineEn ||
               (Array.isArray(enPair) ? enPair[0] : enPair) ||

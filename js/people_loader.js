@@ -23,7 +23,7 @@ export async function openLibrary(link) {
   const complete = new URL(link.dataset.complete, document.baseURI);
   let directory;
   try {
-    directory = await readJSON(url);
+    directory = window.buildPeopleTimeline.expand(await readJSON(url));
     if (!directory.volumes || directory.complete !== complete.searchParams.get('v') ||
         directory.readerVersion !== 1) throw Error('人物目录版本不符');
   } catch (err) {

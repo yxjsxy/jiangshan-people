@@ -2,16 +2,16 @@
 /* Sourced historical catalog; extends the original atlas without replacing its map. */
 import './people_life_story.js?v=0b9a4211d4';
 import './people_journey.js?v=17e444580c';
-import './people_timeline.js?v=832b5a8320';
+import './people_timeline.js?v=96bc2ddf59';
 
 import { showReadings } from './people_readings.js?v=63a4946f28';
 import { installYearJump, yearGloss } from './people_year.js?v=eede4692cd';
 import { bindFolios } from './people_folio.js?v=ca665e91b3';
 import { installMapNotes } from './people_map_notes.js?v=a27ee38db5';
 import { wikiTools, lifespan } from './people_wiki.js?v=a9a387139e';
-import { lifeLine, bindLife } from './people_life_play.js?v=b297a044cf';
+import { lifeLine, bindLife } from './people_life_play.js?v=0f0c9d5ab1';
 import { installLayers } from './people_layers.js?v=f3072272aa';
-import { openLibrary } from './people_loader.js?v=5fe2f18e5c';
+import { openLibrary } from './people_loader.js?v=7fe7b736e5';
 
 (() => {
 'use strict';
@@ -453,7 +453,7 @@ let early = null;
 const buttonName = b => b.dataset.person ? `[data-person="${b.dataset.person}"]` : b.id ? '#' + b.id : '.' + b.classList[0];
 // The full list replaces the early one in place: same position, pictures and focus.
 function takeOver(draw) {
-  const top = pane.querySelector('.people-results').scrollTop, active = document.activeElement;
+  const top = pane.querySelector('.people-results')?.scrollTop ?? early.list?.top, active = document.activeElement;
   const pictures = new Map([...pane.querySelectorAll('.person-entry img')].map(img => [img.getAttribute('src'),img]));
   const focused = pane.contains(active) && active.matches('button') && buttonName(active);
   eraOpen = pane.querySelector('.era-bar[open]')?.dataset.era || null;
@@ -508,15 +508,139 @@ async function firstPage() {
   host.innerHTML = listHead() + `<div class="people-results">${html}</div>`;
   host.querySelector('.people-count').textContent = formatReaderYear(opening) + ' · ' + rows.length + ' 人';
   early = {ids:rows.map(r => r.p.id), press:null};
-  // What is pressed now happens as soon as it can.
+  // What is pressed now happens as soon as it can. A biography needs only its own file.
   for (const part of host.children) part.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
     host.querySelector('[aria-busy=true]')?.removeAttribute('aria-busy');
     button.setAttribute('aria-busy','true');
-    early.press = buttonName(button);
+    const press = early.press = buttonName(button);
+    if (button.dataset.person) firstLife(button.dataset.person,opening,() => early.press === press).catch(()=>{});
   });
   window.dispatchEvent(new Event('jiangshan:names-ready'));
+}
+// The file a biography is in, as index.html lists them. The library finds it here later.
+function lifeFile(id) {
+  const pool = window.JiangshanFirstPage;
+  for (const [part,ids] of Object.entries(JSON.parse(document.getElementById('reader-files').textContent).parts)) {
+    if (!ids.includes(id,1)) continue;
+    const url = new URL('data/people/reader/'+part+'.json?v='+ids[0],document.baseURI).href;
+    if (!pool.has(url)) {
+      const ready = fetch(url,{priority:'high'}).then(r => { if (!r.ok) throw Error('HTTP '+r.status); return r.json(); });
+      ready.catch(()=>{});
+      pool.set(url,{ready});
+    }
+    return pool.get(url).ready;
+  }
+  return null;
+}
+// One life, read before the directory and the atlas are in. The address of a person is what
+// readers pass on, and on a slow line the text would otherwise wait for everything else.
+async function firstLife(id, at=null, wanted=() => true) {
+  const host = document.querySelector('#people-pane'), main = document.querySelector('#workspace-body');
+  if (!host || !window.JiangshanFirstPage || !main.matches('.people-mode')) return;
+  const p = (await lifeFile(id))?.items.find(row => row.id === id);
+  if (!p?.life_story || library || !host.isConnected || !wanted()) return;
+  const brief = lone(p);
+  const names = new Map((p.connections || []).map(c => [c.id,c.name]));
+  const kept = [app,library,timeline,pane], results = host.querySelector('.people-results');
+  // The names stay at hand, with their place, for a reader who goes back at once.
+  const list = results && {nodes:[...host.childNodes], top:results.scrollTop};
+  app = {year:at ?? preferredYear(p), dynasties:[{fromYear:-1600,toYear:new Date().getFullYear()}], _isMobileViewport:() => innerWidth <= 900, _windowSize:() => [innerWidth,innerHeight]};
+  timeline = {at:brief.at, byId:{get:key => key === id ? p : {id:key,name:names.get(key) || '…'}}};
+  pane = host;
+  try {
+    const html = articleHTML(p);
+    host.replaceChildren();
+    host.innerHTML = html;
+    main.classList.add('has-article');
+    applyWide();
+  } finally {
+    [app,library,timeline,pane] = kept;
+  }
+  early = {ids:null,press:null,...early,life:id,list,moved:false,then:null};
+  if (list) {
+    // One entry for the article, as people_layers.js would have made it.
+    const url = new URL(location.href);
+    url.searchParams.set('year',at);
+    url.searchParams.set('bio',id);
+    try { history.pushState({layer:1},'',url); } catch {}
+    addEventListener('popstate',namesAgain);
+  }
+  const article = host.querySelector('.person-article');
+  const portrait = article.querySelector('#person-portrait');
+  portrait.onerror = () => { portrait.hidden = true; };
+  const target = initialParams.get('bio') === id && linkedSection(p,initialParams);
+  if (target) article.querySelector(target)?.scrollIntoView({block:'start',inline:'nearest',container:'nearest'});
+  for (const kind of ['wheel','touchmove','keydown','pointerdown'])
+    article.addEventListener(kind,() => { early.moved = true; },{passive:true});
+  host.firstElementChild.addEventListener('click',later);
+  article.addEventListener('click',later);
+  function later(e) {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (list && button.id === 'people-back') return history.state?.layer ? history.back() : namesAgain();
+    const section = button.dataset.section && article.querySelector(button.dataset.section);
+    if (section) {
+      const closed = section.closest('details');
+      if (closed) closed.open = true;
+      section.scrollIntoView({block:'start',inline:'nearest',container:'nearest'});
+      return;
+    }
+    host.querySelector('[aria-busy=true]')?.removeAttribute('aria-busy');
+    button.setAttribute('aria-busy','true');
+    const name = button.id ? '#'+button.id : button.dataset.related ? `[data-related="${button.dataset.related}"]` :
+      button.classList.length ? '.'+button.classList[0] : null;
+    early.then = name && [name,[...host.querySelectorAll(name)].indexOf(button)];
+  }
+  window.dispatchEvent(new Event('jiangshan:names-ready'));
+}
+function namesAgain() {
+  removeEventListener('popstate',namesAgain);
+  if (library || !early?.list) return;
+  const {nodes,top} = early.list;
+  document.querySelector('#people-pane').replaceChildren(...nodes);
+  document.querySelector('#workspace-body').classList.remove('has-article');
+  const results = document.querySelector('#people-pane .people-results');
+  results.querySelector('[aria-busy=true]')?.removeAttribute('aria-busy');
+  results.scrollTop = top;
+  Object.assign(early,{life:null,list:null,press:null,then:null});
+}
+// The chapter or work a shared address points to.
+function linkedSection(p, params) {
+  for (const key of ['chapter','work','entry']) {
+    const value = Number(params?.get(key));
+    const refs = key === 'chapter' && params?.has('bio') && p.life_story?.chapter_refs;
+    const i = refs ? refs.indexOf(value) : value-1;
+    if (Number.isInteger(i) && i >= 0 && i < 10000) return (key === 'entry' ? '#atlas-event-' : '#life-'+key+'-')+i;
+  }
+  return null;
+}
+// Where the reader has got to in the early page, and how to stand there again in the finished one.
+function readingPlace() {
+  const article = early?.life && pane.querySelector('.person-article');
+  if (!article) return null;
+  const edge = article.getBoundingClientRect().top;
+  const near = [...article.querySelectorAll('.life-title,[id^="life-chapter-"],[id^="life-work-"],#life-impact,#life-voices,#reading-connections,#reading-sources')]
+    .filter(node => node.getBoundingClientRect().top <= edge+80).at(-1);
+  return {moved:early.moved, scroll:article.scrollTop, open:[...article.querySelectorAll('details')].map(d => d.open),
+    node:near && (near.id ? '#'+near.id : '.life-title'), offset:near ? near.getBoundingClientRect().top-edge : 0};
+}
+function finishLife(place) {
+  if (!early?.life || selected?.id !== early.life) return;
+  standAt(place);
+  if (!early.then) return;
+  app._armUrlSync(true);
+  pane.querySelectorAll(early.then[0])[early.then[1]]?.click();
+}
+function standAt(place) {
+  const article = pane.querySelector('.person-article');
+  if (!article || !place?.moved) return;
+  const notes = [...article.querySelectorAll('details')];
+  if (notes.length === place.open.length) notes.forEach((d,i) => { if (d.open !== place.open[i]) d.open = place.open[i]; });
+  const node = place.node && article.querySelector(place.node);
+  article.scrollTop = node ? article.scrollTop + node.getBoundingClientRect().top - article.getBoundingClientRect().top - place.offset :
+    place.scroll;
 }
 function results() {
   const local = namesOnly();
@@ -665,7 +789,7 @@ function related(p, e) {
   // The chronicle mentions the late Tang general 李克用. 李克 was a minister
   // of Wei over a millennium earlier and has no known dates to filter on.
   const text = e.text.replaceAll('李克用',' ');
-  return people.filter(other => other.id !== p.id && other.name.length > 1 &&
+  return (people || []).filter(other => other.id !== p.id && other.name.length > 1 &&
     text.includes(other.name) && (!other.birth || other.birth <= e.year) && (!other.death || other.death >= e.year))
     .map(other => `<button class="crosslink" data-related="${esc(other.id)}">${esc(other.name)}</button>`).join('');
 }
@@ -1057,12 +1181,19 @@ function detail(p, focus=false, params=null) {
     node.querySelector('button').onclick = () => error.message.includes('正在更新') ? location.reload() : detail(p,true,params);
   });
 }
-function renderDetail(p, focus, params) {
-  clearReadingPin();
-  app.stopAutoplay();
-  selected = p;
-  readingPosition = null;
-  syncReadingURL();
+// What the year on the map was in this life. The directory leaves the wording to the caption
+// files of the lists; a full record can word its own.
+function momentOf(p) {
+  const row = timeline.at(app.year).find(item => item.p.id === p.id);
+  if (row?.inheritedEra) return {kind:'date',text:eraNotice(p)};
+  if (!row?.moment || row.moment.text) return row?.moment;
+  if (ownYears.id !== p.id) Object.assign(ownYears,{id:p.id,at:lone(p).at});
+  return ownYears.at(app.year)[0]?.moment;
+}
+const ownYears = {id:null,at:null};
+const lone = p => window.buildPeopleTimeline({people:[p],periods:[],era_registry:[],thrones:[]});
+// The same page is drawn early from the person's own file, and again with everything in place.
+function articleHTML(p) {
   const period = p.witness_period;
   const timing = period?.source_ids ?
     `<details class="early-note period-note"><summary>为什么列在这个时期 · ${esc(period.label)}</summary>
@@ -1085,8 +1216,7 @@ function renderDetail(p, focus, params) {
   const fragmentary = p.life_story?.fragmentary;
   const biography = fragmentary ? '史料侧写' : story ? '人物传记' : p.profile_level === 'sourced_reference_card' ? '来源导读' :
     curated ? '编辑简传' : '江山时序导读';
-  const member = timeline.at(app.year).find(item => item.p.id === p.id);
-  const highlight = member?.inheritedEra ? {kind:'date',text:eraNotice(p)} : member?.moment;
+  const highlight = momentOf(p);
   const heading = `<header class="people-heading detail-heading">
     <button id="people-back">${icon('back')}${backLabel()}</button>
     ${trail.length?`<button id="previous-person" title="返回上一条人物记录">返回${esc(trail.at(-1).p.name)}</button>`:''}
@@ -1101,7 +1231,7 @@ function renderDetail(p, focus, params) {
       <span>${esc(p.historical_portrait?.display_type||'艺术想象')} ↗</span></button></figure></div>
     ${p.brief ? `<p class="person-lead">${prose(window.buildPeopleTimeline.identityLine(p))}。</p>` : ''}
     <p class="reading-moment">${momentMarkup(highlight)}</p>
-    ${lifeLine(p,{esc,year})}
+    ${lifeLine(p,{esc,year},app.year)}
     ${wiki.card(p,timeline,app.year,app._windowSize()[0]>900)}
     ${story?`<h3 class="life-title">${lifeHeading(p.life_story.title)}</h3><p class="life-intro">${lead}</p>`:
       compact?'':`<p class="person-bio">${prose(p.bio)} ${sourceLink(p)}</p>`}`;
@@ -1117,7 +1247,7 @@ function renderDetail(p, focus, params) {
     ${p.facts ? '<p>速览中的字号、籍贯与谥号据本传和所引百科条目摘录，岁数按虚岁由生卒年推算。</p>' : ''}
     <p>生平据所列资料整理。${story ? "历史评价按署名来源转述。人物处境与作品的联系包含编辑解读，后世创作不可当作亲历。" : "资料有限时只列可查的事迹。"}纪年起讫与生卒分列。</p></details>`;
   const told = story ? ' has-life' : '';
-  pane.innerHTML = heading + `<article class="person-article${told}"><div class="person-main${told}">${intro}
+  return heading + `<article class="person-article${told}"><div class="person-main${told}">${intro}
     ${outline ? '<div class="life-bar">' : ''}
     <nav class="reading-nav" aria-label="条目目录">
       ${outline ? `<button id="open-outline" aria-label="章节与作品目录" title="章节与作品目录" aria-controls="life-outline" aria-expanded="false">${icon('contents')}</button>` : ''}
@@ -1137,6 +1267,14 @@ function renderDetail(p, focus, params) {
     <div class="person-actions">
     <a href="${esc(routeUrl(p))}" id="person-share">人物固定链接</a><button id="person-export">保存人物资料</button></div>
     ${portraitTools(p)}</div></article>`;
+}
+function renderDetail(p, focus, params) {
+  clearReadingPin();
+  app.stopAutoplay();
+  selected = p;
+  readingPosition = null;
+  syncReadingURL();
+  pane.innerHTML = articleHTML(p);
   const article = pane.querySelector('.person-article');
   document.querySelector('#workspace-body').classList.add('has-article');
   bindFolios(article,p.life_story);
@@ -1243,8 +1381,7 @@ function renderDetail(p, focus, params) {
   function chapterYear(y) {
     articleYear(y);
     pane.querySelector('.people-count').textContent = formatReaderYear(app.year);
-    const row = timeline.at(app.year).find(item => item.p.id === p.id);
-    pane.querySelector('.reading-moment').innerHTML = momentMarkup(row?.inheritedEra ? {kind:'date',text:eraNotice(p)} : row?.moment);
+    pane.querySelector('.reading-moment').innerHTML = momentMarkup(momentOf(p));
     const company = pane.querySelector('.card-peers');
     if (company) company.innerHTML = wiki.peers(p,timeline,app.year);
     markYear();
@@ -1586,7 +1723,8 @@ const initialParams = new URLSearchParams(location.search);
 // are ready. No need to serialize it behind atlas layout and a poll timer.
 const opening = openLibrary(document.getElementById('people-directory'));
 opening.catch(()=>{});
-firstPage().catch(()=>{});
+if (initialParams.has('bio')) firstLife(initialParams.get('bio'),initialParams.has('year') ? Number(initialParams.get('year')) : null).catch(()=>{});
+else firstPage().catch(()=>{});
 async function init() {
   try { job = JSON.parse(sessionStorage.getItem('jiangshan-portrait-job')); } catch {}
   app = window.atlasApp;
@@ -1639,7 +1777,8 @@ async function init() {
     people = catalog.people;
     timeline = library.timeline;
     // These captions are in already. With them the list is complete when it is drawn.
-    if (early) await Promise.resolve(library.labels(early.ids.map(id => timeline.byId.get(id)))).catch(()=>{});
+    if (early?.ids) await Promise.resolve(library.labels(early.ids.map(id => timeline.byId.get(id)))).catch(()=>{});
+    if (early?.life) await library.read(early.life).catch(()=>{});
     installMapNotes(app,library,(p,index)=>{
       app.stopAutoplay();
       app.closeGenealogyCard();
@@ -1735,13 +1874,17 @@ async function init() {
     const showPeople = userChoseView ? !pane.hidden :
       !!bio || (!mapLink && initialParams.get('view') !== 'chronicle');
     const draw = () => toggle(showPeople, {mapOnly:mapLink && !showPeople, initial:true, skipList:!!bio});
-    if (early && showPeople) takeOver(draw); else draw();
+    const place = showPeople && !userChoseView ? readingPlace() : null;
+    if (early?.ids && showPeople) takeOver(draw); else draw();
     // The atlas opened its callout before this pane existed. Judge it again by the year.
     if (showPeople && !mapLink) app._syncAutoMilestoneBalloon(app.dynasties[app.dynastyIdx]);
-    if (bio && showPeople) detail(bio,false,initialParams);
+    if (bio && showPeople) detail(bio,false,place?.moved ? null : initialParams);
+    const pressed = !bio && early?.press && showPeople && !userChoseView;
+    // A life already on the page has its entry. Open it first, then count the layers.
+    if (pressed && early.life) { app._armUrlSync(true); pane.querySelector(early.press)?.click(); }
     if (!app.embed) installBack();
-    if (bio && showPeople) { /* the article is what was asked for */ }
-    else if (early?.press && showPeople && !userChoseView) {
+    if (bio && showPeople || early?.life) finishLife(place);
+    else if (pressed) {
       app._armUrlSync(true);
       pane.querySelector(early.press)?.click();
     } else if (!userChoseView && !mapLink && !app.embed && initialParams.get('read')==='1' &&
