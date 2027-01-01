@@ -763,7 +763,7 @@ window.EN_LOCALE = {
       "Nanjing Yingtianfu"
     ],
     "nansong:1141": [
-      "Qin Hui executes Yue Fei and concludes the Treaty of Shaoxing along the Huai and Dasan Pass",
+      "Qin Hui has Yue Fei jailed and concludes the Treaty of Shaoxing along the Huai and Dasan Pass",
       "Huai River Line"
     ],
     "nansong:1206": [
@@ -1311,7 +1311,7 @@ window.EN_LOCALE = {
       "Huangtiandang (Zhenjiang)"
     ],
     "nansong:1131": [
-      "After losing Guanzhong and Jin's puppet Qi, Wu Jie routs Wuzhu at Heshangyuan",
+      "Wu Jie and Wu Lin rout Jin Wuzhu at Heshangyuan and hold the road into Sichuan",
       "Heshangyuan (Baoji)"
     ],
     "nansong:1138": [

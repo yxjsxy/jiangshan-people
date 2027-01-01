@@ -135,7 +135,7 @@ for (const p of related) {
     }
   }
 }
-assert.deepEqual([related.length,links.size,dated/2],[844,941,667]);
+assert.deepEqual([related.length,links.size,dated/2],[963,1153,862]);
 const visible = new Set([...allYears.values()].flatMap(ids=>[...ids]));
 const scoped = data.people.filter(p=>!p.periods.some(x=>['qing','modern','minguo','contemporary'].includes(x)));
 for(const p of scoped) assert.ok(visible.has(p.id),p.name+' cannot be reached by year');
@@ -516,8 +516,9 @@ const ctrl = Object.assign(Object.create(win.HistoricalAtlasController.prototype
 ctrl._hydrateSnapshots();
 const early=ctrl.origins;
 assert.equal(early.periods.length,4);
+assert.deepEqual(Array.from(early.periods,d=>d.title),['商','西周','春秋','战国早期']);
 assert.equal(early.periods.flatMap(d=>d.phases).length,23);
-assert.equal(early.periods.flatMap(d=>d.milestones).length,51);
+assert.equal(early.periods.flatMap(d=>d.milestones).length,62);
 assert.equal(early.periods.flatMap(d=>d.settlements).length,39);
 // The site view must work before the reader has measured its final height.
 const frame=early.camera(ctrl);
