@@ -6,6 +6,37 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const vm = require('node:vm');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+// Rows with the same fields become columns; js/people_timeline.js puts them back. A value
+// that no row uses stands for an absent field.
+function columnsOf(rows) {
+  const keys=[...new Set(rows.flatMap(row=>Object.keys(row)))];
+  return {size:rows.length, columns:keys.map(key=>{
+    if (rows.every(row=>key in row)) return [key,rows.map(row=>row[key])];
+    const absent=[0,'',-1].find(v=>!rows.some(row=>row[key]===v));
+    if (absent===undefined) throw Error('No free value for '+key);
+    return [key,rows.map(row=>key in row ? row[key] : absent),absent];
+  })};
+}
+function slim(guide) {
+  const place=new Map(guide.people.map((p,i)=>[p.id,i]));
+  const ranks=[...new Set(guide.people.flatMap(p=>p.moments.map(m=>m[2]+' '+m[3])))].sort();
+  const sections=[...new Set(guide.people.flatMap(p=>p.moments.map(m=>m[4]?.replace(/-[0-9]+$/,'-')).filter(Boolean)))].sort();
+  if (sections.length>10) throw Error('Too many kinds of record');
+  const people=guide.people.map(({moments,...row})=>{
+    let last=0;
+    return {...row,moments:moments.flatMap(([y,,priority,kind,section])=>{
+      const key=section?.replace(/-[0-9]+$/,'-'), number=Number(section?.match(/-([0-9]+)$/)?.[1] || 0);
+      const item=[y-last,ranks.indexOf(priority+' '+kind),section ? number*10+sections.indexOf(key) : -1];
+      last=y;
+      return item;
+    })};
+  });
+  const each=(rows,make)=>Object.fromEntries(Object.entries(rows).map(([y,row])=>[y,make(row)]));
+  return {...guide,people:columnsOf(people),moments:{ranks:ranks.map(r=>[Number(r.split(' ')[0]),r.split(' ')[1]]),sections},
+    era_registry:columnsOf(guide.era_registry.map(({person_id,...era})=>({...era,person:place.get(person_id)}))),
+    chronicle_picks:each(guide.chronicle_picks,row=>row.map(id=>place.get(id))),
+    read_together:each(guide.read_together,({title,entries})=>[title,...entries.flatMap(e=>[place.get(e.id),e.chapter || -e.work])])};
+}
 function pack(root, check = false) {
   const at = file => path.join(root, file);
   const read = file => fs.readFileSync(at(file), 'utf8');
@@ -121,7 +152,9 @@ function pack(root, check = false) {
     update(folder+'/'+key+'.json',JSON.stringify({version,items})+'\n');
   }
   guide.complete=stamp(folder+'/index.json');
-  const guideText=JSON.stringify(guide)+'\n';
+  const packed=slim(guide);
+  if (!require('node:util').isDeepStrictEqual(timeline.expand(packed),guide)) throw Error('Directory columns do not restore the rows');
+  const guideText=JSON.stringify(packed)+'\n';
   update(folder+'/guide.json',guideText);
   // Preload exactly the volumes needed for a numeric year, in parallel
   // with scripts. The URL values only select a row in this generated list.

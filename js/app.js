@@ -1824,11 +1824,10 @@
         if (lm && lm.site && lm.siteEn) map[lm.site] = lm.siteEn;
         if (lm && lm.zh && lm.en) map[lm.zh] = lm.en;
       }
-      const msDict = (this.enLocale && this.enLocale.milestones) || {};
       for (const d of this.dynasties || []) {
         for (const m of (d && d.milestones) || []) {
           if (!m || !m.site) continue;
-          const hit = msDict[`${d.key}:${m.year}`];
+          const hit = this._enMilestoneEntry(d, m);
           const sEn = m.siteEn || (Array.isArray(hit) && hit[1]);
           if (sEn && !map[m.site]) map[m.site] = sEn;
         }
@@ -1888,10 +1887,15 @@
       return typeof res === 'string' ? res.replace(/\b([A-Z][a-z]+)\s+Zhou\b/g, '$1zhou') : res;
     }
 
+    // A year can hold several events. The ones added later are listed with their headline.
+    _enMilestoneEntry(d, m) {
+      const rows = this.enLocale && this.enLocale.milestones;
+      return rows && (rows[`${d.key}:${m.year}:${m.headline}`] || rows[`${d.key}:${m.year}`]);
+    }
+
     _enMilestoneHeadline(d, m) {
       if (m.headlineEn) return m.headlineEn;
-      const key = `${d.key}:${m.year}`;
-      const hit = this.enLocale.milestones && this.enLocale.milestones[key];
+      const hit = this._enMilestoneEntry(d, m);
       if (hit) return Array.isArray(hit) ? hit[0] : hit;
       return m.headline;
     }
@@ -1899,8 +1903,7 @@
     _enMilestoneSite(d, m) {
       if (!m || !m.site) return '';
       if (m.siteEn) return m.siteEn;
-      const key = `${d.key}:${m.year}`;
-      const hit = this.enLocale.milestones && this.enLocale.milestones[key];
+      const hit = this._enMilestoneEntry(d, m);
       if (Array.isArray(hit) && hit[1]) return hit[1];
       return d && (d.key === 'roc' || d.key === 'prc')
         ? this._enModernCity(m.site)

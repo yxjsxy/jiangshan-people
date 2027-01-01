@@ -91,7 +91,7 @@ class Editor:
             'type': '古籍原文 · ' + ('维基文库同卷' if direct else '维基文库检索'),
             'locator': entry['locator'],
             'note': f'{"页内" if direct else "站内"}检索「{entry["locator"]}」。引文据古籍电子文本核对，异体字与标点可能与所链版本不同。',
-            'checked_on': ADDED, 'cached_text': entry['url'],
+            'checked_on': entry.get('checked', ADDED), 'cached_text': entry['url'],
         })
         return f'book_added_{n}'
 
@@ -414,6 +414,9 @@ class Editor:
         c = info['catalog']
         lives = [p['life_story'] for p in self.people if p.get('life_story')]
         links = [r for p in self.people for r in p.get('connections', [])]
+        shelf = self.data['read_together'].values()
+        c.update(chronicle_pick_years=len(self.data['chronicle_picks']), read_together_years=len(shelf),
+                 read_together_entries=sum(len(v['entries']) for v in shelf))
         c.update(people=len(self.people), relationships=len(links) // 2, focused_lives=len(lives),
                  works=sum(len(v['works']) for v in lives), chapters=sum(len(v['chapters']) for v in lives),
                  appraisals=sum(len(v.get('appraisals', [])) for v in lives),
@@ -428,6 +431,29 @@ class Editor:
         path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + '\n')
         return c
 
+    def shared_years(self):
+        """史志选读与同年互读。选读按编号存，互读的每一条都指到那一年的一章。"""
+        picks = self.data['chronicle_picks']
+        for year, names in rows('chronicle-picks.txt'):
+            picks[year] = [self.find(name, int(year))['id'] for name in names.split()]
+        self.data['chronicle_picks'] = dict(sorted(picks.items(), key=lambda row: int(row[0])))
+        shelf = self.data['read_together']
+        for f in rows('reading-years-added.txt'):
+            if f[0] == 'S':
+                kept = shelf.get(f[1], {}).get('entries', [])
+                shelf[f[1]] = {'title': f[2], 'note': f[3], 'entries': kept}
+                continue
+            person = self.find(f[2], int(f[1]))
+            titles = [c['title'] for c in person['life_story']['chapters']]
+            entries = shelf[f[1]]['entries']
+            entry = {'id': person['id'], 'chapter': titles.index(f[3]) + 1, 'label': f[3]}
+            same = [i for i, e in enumerate(entries) if e['id'] == person['id']]
+            if same:
+                entries[same[0]] = entry
+            else:
+                entries.append(entry)
+        self.data['read_together'] = dict(sorted(shelf.items(), key=lambda row: int(row[0])))
+
     def apply(self):
         self.lives()
         self.extra_works()
@@ -441,6 +467,7 @@ class Editor:
         self.landscape()
         self.fortunes()
         self.reigns()
+        self.shared_years()
 
     def run(self):
         self.apply()

@@ -135,7 +135,7 @@ for (const p of related) {
     }
   }
 }
-assert.deepEqual([related.length,links.size,dated/2],[844,941,667]);
+assert.deepEqual([related.length,links.size,dated/2],[963,1153,862]);
 const visible = new Set([...allYears.values()].flatMap(ids=>[...ids]));
 const scoped = data.people.filter(p=>!p.periods.some(x=>['qing','modern','minguo','contemporary'].includes(x)));
 for(const p of scoped) assert.ok(visible.has(p.id),p.name+' cannot be reached by year');
@@ -321,7 +321,7 @@ assert.ok(notes[1639].note.includes('崇祯十一年十二月'));
 assert.ok(notes[1644].note.includes('李自成建大顺，改元永昌'));
 assert.ok(notes[1644].note.includes('张献忠建大西，改元大顺'));
 const shelf = data.read_together;
-assert.ok(Object.keys(shelf).length>=386);
+assert.ok(Object.keys(shelf).length>=512);
 assert.ok(Object.values(shelf).flatMap(g=>g.entries).filter(e=>e.work).length>=59);
 assert.ok(shelf[1070].entries.filter(e=>e.work).length>=2);
 for (const [key,{entries,title,note}] of Object.entries(shelf)) {
@@ -332,7 +332,7 @@ for (const [key,{entries,title,note}] of Object.entries(shelf)) {
   const active=at(y);
   for (const e of entries) {
     const p=byId.get(e.id);
-    assert.ok(p.supplement && p.life_story);
+    assert.ok((p.supplement || p.added_on) && p.life_story);
     const visible=active.find(r=>r.p.id===p.id);
     assert.ok(visible && !visible.inheritedEra && visible.moment &&
       !['period','date','estimated'].includes(visible.moment.kind), key+' '+p.name);
@@ -516,8 +516,9 @@ const ctrl = Object.assign(Object.create(win.HistoricalAtlasController.prototype
 ctrl._hydrateSnapshots();
 const early=ctrl.origins;
 assert.equal(early.periods.length,4);
+assert.deepEqual(Array.from(early.periods,d=>d.title),['商','西周','春秋','战国早期']);
 assert.equal(early.periods.flatMap(d=>d.phases).length,23);
-assert.equal(early.periods.flatMap(d=>d.milestones).length,51);
+assert.equal(early.periods.flatMap(d=>d.milestones).length,62);
 assert.equal(early.periods.flatMap(d=>d.settlements).length,39);
 // The site view must work before the reader has measured its final height.
 const frame=early.camera(ctrl);

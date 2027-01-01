@@ -15,7 +15,18 @@ export function playable(p) {
 const height = level => 50 - level*13.5;
 const across = (i,n) => n < 2 ? 50 : 3 + i*94/(n-1);
 
-export function lifeLine(p, {esc, year}) {
+// Open on the chapter of the year on the map; before the first date, at the beginning.
+function today(chapters, y) {
+  const dated = chapters.map((c,i) => [c.year,i]).filter(([at]) => at != null && at <= y);
+  const last = Math.max(...dated.map(([at]) => at));
+  return dated.length ? dated.find(([at]) => at === last)[1] : 0;
+}
+function told(p, i, {esc,year}) {
+  const c = p.life_story.chapters[i];
+  const when = c.year == null ? c.time_label : (c.year < -841 ? '约' : '')+year(c.year)+' 年';
+  return `<b>${esc(when)}</b> ${esc(p.life_story.fortunes?.[i]?.[2] || '')}<button type="button" data-life-step="${i}">${esc(c.title)}</button>`;
+}
+export function lifeLine(p, {esc,year}, current=null) {
   if (!playable(p)) return '';
   const {chapters, fortunes} = p.life_story, n = chapters.length;
   const label = c => c.year == null ? c.time_label : (c.year < -841 ? '约' : '')+year(c.year);
@@ -39,18 +50,19 @@ export function lifeLine(p, {esc, year}) {
     taken[side].push(f);
     named.add(f.i);
   }
+  const now = current == null ? -1 : today(chapters,current);
   const line = at.map((f,k) => (k ? 'L' : 'M')+f.x.toFixed(2)+' '+f.y.toFixed(2)).join('');
   return `<section class="life-line" aria-label="${esc(p.name)}的人生起伏">
     <div class="life-line-top"><h3>人生起伏</h3>${button}</div>
     <div class="life-curve">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <line x1="0" y1="50" x2="100" y2="50"/><path d="${line}"/></svg>
-      ${at.map(f => `<button type="button" class="life-point ${f.level > 0 ? 'is-up' : f.level < 0 ? 'is-down' : ''}${edge(f)}" data-life-step="${f.i}"
+      ${at.map(f => `<button type="button" class="life-point ${f.level > 0 ? 'is-up' : f.level < 0 ? 'is-down' : ''}${edge(f)}${f.i === now ? ' is-now' : ''}" data-life-step="${f.i}"
         style="left:${f.x.toFixed(2)}%;top:${f.y.toFixed(2)}%" title="${esc(label(f.c))} · ${esc(f.tag)}　${esc(f.c.title)}"
         aria-label="${esc(label(f.c))}，${esc(f.tag)}，读${esc(f.c.title)}">${named.has(f.i) ? `<span>${esc(f.tag)}</span>` : ''}</button>`).join('')}
     </div>
     <div class="life-ends"><span>${esc(label(chapters[0]))}</span><span>${esc(label(chapters[n-1]))}</span></div>
-    <p class="life-now" aria-live="off"></p>
+    <p class="life-now" aria-live="off">${now < 0 ? '' : told(p,now,{esc,year})}</p>
     <p class="life-basis">起落是编辑按各章史事所作的判断，按章节先后排列。点任意一点，可读那一章的正文与出处。</p></section>`;
 }
 
@@ -85,7 +97,7 @@ export function bindLife(article, p, ctx) {
     if (i === shown) return;
     shown = i;
     points.forEach((b,k) => b.classList.toggle('is-now', k === i));
-    if (now && i >= 0) now.innerHTML = `<b>${esc(when(chapters[i]))}</b> ${esc(tag(i))}<button type="button" data-life-step="${i}">${esc(chapters[i].title)}</button>`;
+    if (now && i >= 0) now.innerHTML = told(p,i,ctx);
   }
   function player() {
     bar = document.createElement('div');
@@ -173,13 +185,7 @@ export function bindLife(article, p, ctx) {
     start.querySelector('span').textContent = current > 0 && !done ? '接着播放' : '播放一生';
     app._updateAutoplayUi();
   }
-  // Open on the chapter of the year on the map; before the first date, at the beginning.
-  function today(y) {
-    const dated = chapters.map((c,i) => [c.year,i]).filter(([at]) => at != null && at <= y);
-    const last = Math.max(...dated.map(([at]) => at));
-    return dated.length ? dated.find(([at]) => at === last)[1] : 0;
-  }
-  mark(today(app.year));
+  mark(today(chapters,app.year));
   current = 0;
   start.onclick = () => app.startAutoplay();
   // Taking hold of the text stops the film where it is.

@@ -126,7 +126,38 @@
     }
     return {normalize,prepare,match,locate};
   }
+  // The directory travels as columns, a quarter smaller than the same rows with their keys
+  // repeated. A column names what stands for an absent field. See scripts/pack_people.cjs.
+  function rowsOf({size,columns}) {
+    const rows = Array.from({length:size},() => ({}));
+    for (const [key,values,absent] of columns)
+      values.forEach((value,i) => { if (absent === undefined || value !== absent) rows[i][key] = value; });
+    return rows;
+  }
+  function expand(catalog) {
+    if (!catalog.people?.columns) return catalog;
+    const people = rowsOf(catalog.people), {ranks,sections} = catalog.moments;
+    for (const p of people) {
+      const list = p.moments;
+      p.moments = [];
+      let at = 0;
+      for (let i=0;i<list.length;i+=3) {
+        const place = list[i+2];
+        at += list[i];
+        p.moments.push([at,null,...ranks[list[i+1]],
+          place < 0 ? null : sections[place%10]+(sections[place%10].endsWith('-') ? Math.floor(place/10) : '')]);
+      }
+    }
+    const id = i => people[i].id, each = (rows,make) => Object.fromEntries(Object.entries(rows).map(([y,row]) => [y,make(row)]));
+    const {moments,...rest} = catalog;
+    return {...rest, people,
+      era_registry:rowsOf(catalog.era_registry).map(({person,...era}) => ({...era,person_id:id(person)})),
+      chronicle_picks:each(catalog.chronicle_picks,row => row.map(id)),
+      read_together:each(catalog.read_together,([title,...list]) => ({title, entries:list.flatMap((n,i) =>
+        i%2 ? [] : [{id:id(n), ...(list[i+1] > 0 ? {chapter:list[i+1]} : {work:-list[i+1]})}])}))};
+  }
   function build(catalog) {
+    catalog = expand(catalog);
     const byId = new Map(catalog.people.map(p => [p.id, p]));
     const periods = new Map(catalog.periods.map(p => [p.id, p.name]));
     const searchForms = alphabet(catalog);
@@ -414,6 +445,7 @@
       get searchable() {return worksReady && proseReady;} };
   }
   build.attested = attested;
+  build.expand = expand;
   build.identityLine = identityLine;
   build.preferredYear = preferredYear;
   if (typeof module !== 'undefined') module.exports = build;

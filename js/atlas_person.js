@@ -464,7 +464,9 @@
 
       for (const d of this.dynasties) {
         for (const m of d.milestones || []) {
-          if (!m.coord) continue;
+          // Chronicle entries added with their own citations are not route stops:
+          // each profile's stops were checked against the reader's place list.
+          if (!m.coord || m.citations) continue;
           const byTag = matchesPersonsTag(m);
           if (!byTag && (m.year < minY || m.year > maxY)) continue;
           if (byTag && (m.year < minY - 2 || m.year > maxY + 3)) continue;

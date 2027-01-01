@@ -35,16 +35,16 @@ class PublicationTest(unittest.TestCase):
 
     def test_catalog_depth_and_era_coverage(self):
         people = self.data['people']
-        self.assertEqual(len(people), 1244)
+        self.assertEqual(len(people), 1332)
         self.assertEqual(len({p['id'] for p in people}), len(people))
         focused = [p for p in people if p.get('life_story')]
-        self.assertGreaterEqual(len(focused), 1197)
+        self.assertGreaterEqual(len(focused), 1285)
         self.assertTrue(all(p.get('life_story') for p in people if p.get('supplement')))
         self.assertGreaterEqual(sum('suitang' in p['periods'] and '诗人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('song' in p['periods'] and '词人' in p['roles'] for p in focused), 20)
         self.assertGreaterEqual(sum('ming' in p['periods'] for p in focused), 10)
-        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 7682)
-        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 796)
+        self.assertGreaterEqual(sum(len(p['life_story']['chapters']) for p in focused), 8113)
+        self.assertGreaterEqual(sum(bool(w.get('full_text')) for p in focused for w in p['life_story']['works']), 807)
         profiles = [p['atlas'] for p in people if p.get('atlas')]
         self.assertEqual(len(profiles), 215)
         self.assertEqual(sum(len(p['entries']) for p in profiles), 1084)
@@ -58,8 +58,8 @@ class PublicationTest(unittest.TestCase):
         people = self.data['people']
         index = {p['id']:p for p in people}
         links = [r for p in people for r in p.get('connections', [])]
-        self.assertEqual(len(links), 2 * 941)
-        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 667)
+        self.assertEqual(len(links), 2 * 1153)
+        self.assertEqual(sum(bool(r['year']) for r in links), 2 * 862)
         self.assertEqual(sum(bool(p.get('king_sequence')) for p in people), 67)
         self.assertTrue(all(c['id'] in index for c in links))
         html = (ROOT / 'index.html').read_text()
